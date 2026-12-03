@@ -7,12 +7,20 @@ button{cursor:pointer}
 a{color:var(--acc)}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
-header{display:flex;align-items:center;gap:10px;padding:8px max(12px,2vw);padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+header{position:relative;z-index:1100;display:flex;align-items:center;gap:10px;padding:8px max(12px,2vw);padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
 .logo{display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none}
 .logo b{font-size:22px;font-weight:800;letter-spacing:-.02em}
 .logo span{color:var(--mute);font-size:14px}
-.kereso{flex:1;max-width:360px;margin-left:auto}
-.kereso input{width:100%;min-height:42px;padding:8px 14px;border-radius:21px;border:1px solid var(--line);background:var(--soft);font-size:16px}
+.kereso{flex:1;max-width:360px;margin-left:auto;position:relative}
+.kereso input{width:100%;min-height:42px;padding:8px 12px 8px 36px;border-radius:21px;border:1px solid transparent;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%238a939c' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") no-repeat 12px 50%;font-size:16px;transition:background-color .15s,border-color .15s}
+.kereso input::placeholder{color:var(--mute)}
+.kereso input:hover{background-color:var(--soft)}
+.kereso input:focus{background-color:var(--soft);border-color:var(--line);outline:none}
+.talalatok{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:1200;list-style:none;margin:0;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.2);max-height:60vh;overflow-y:auto}
+.talalatok li{padding:8px 12px;border-radius:10px;cursor:pointer;line-height:1.3}
+.talalatok li:hover,.talalatok li[aria-selected=true]{background:var(--soft)}
+.talalatok b{display:block;font-size:15px}
+.talalatok small{color:var(--mute);font-size:13px}
 .btn{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--bg);font-weight:700;white-space:nowrap}
 .btn:hover{background:var(--soft)}
 .pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
@@ -88,13 +96,34 @@ button.chip[aria-pressed=true]{background:var(--acc);color:var(--accink);border-
 .ok{color:var(--g);font-weight:700;font-size:14px}
 .box{padding:14px;border-radius:14px;background:var(--soft);margin-top:12px}
 .leaflet-container{font:inherit}
+.lapfej{display:none}
 @media(max-width:760px){
-  main{grid-template-columns:minmax(0,1fr);grid-template-rows:52% minmax(0,1fr)}
-  aside{border-left:0;border-top:1px solid var(--line);padding:14px 16px 40px}
-  .logo span{display:none}
-  .logo b{display:none}
-  h2{font-size:25px}
-  #ujBtn{padding:0 12px}
-  .legend{bottom:6px}
+  /* telefonon a térkép tölti ki a képernyőt, a panel rajta lebeg */
+  main{display:block;position:relative}
+  .mapw{position:absolute;inset:0}
+  header{gap:6px;padding:6px 8px;padding-top:max(6px,env(safe-area-inset-top))}
+  .logo span,.logo b{display:none}
+  .kereso input{min-height:40px;padding:6px 10px 6px 34px;background-position:10px 50%}
+  #fiokBtn{max-width:30vw;overflow:hidden;text-overflow:ellipsis;padding:0 12px;min-height:40px}
+  #ujBtn{font-size:0;width:40px;min-height:40px;padding:0;border-radius:50%}
+  #ujBtn::before{content:"+";font-size:26px;line-height:1}
+  .legend{display:none}
+  .talalatok{position:fixed;left:8px;right:8px;top:calc(54px + env(safe-area-inset-top))}
+  .hol{top:auto;bottom:calc(34px + env(safe-area-inset-bottom));right:10px}
+  .leaflet-control-attribution{font-size:10px;max-width:100%}
+  aside{position:absolute;z-index:700;border:1px solid var(--line);background:var(--bg);box-shadow:0 6px 24px rgba(0,0,0,.22)}
+  /* kicsi: lista a jobb felső sarokban */
+  aside:not(.nagy){top:8px;right:8px;width:min(46vw,210px);max-height:44%;border-radius:14px;padding:0 0 4px}
+  aside:not(.nagy)>:not(.lapfej):not(.list){display:none}
+  aside:not(.nagy) .list{margin:0}
+  aside:not(.nagy) .list li>button{grid-template-columns:10px minmax(0,1fr);padding:7px 10px;gap:2px 7px;font-size:13px;line-height:1.3}
+  aside:not(.nagy) .list .dot{width:10px;height:10px;margin-top:3px}
+  aside:not(.nagy) .list small,aside:not(.nagy) .list .stars{display:none}
+  aside:not(.nagy) .list li.box{padding:8px 10px;margin:0;font-size:12px;background:none}
+  .lapfej{display:block;position:sticky;top:0;z-index:1;width:100%;border:0;border-bottom:1px solid var(--line);background:var(--bg);color:var(--acc);font-weight:800;font-size:14px;text-align:left;padding:9px 12px;min-height:40px}
+  /* nagy: alsó lap, felül látszik a térkép */
+  aside.nagy{left:0;right:0;bottom:0;max-height:72%;border-radius:18px 18px 0 0;border-bottom:0;padding:4px 16px 40px;padding-bottom:max(40px,env(safe-area-inset-bottom))}
+  aside.nagy .lapfej{margin:0 -16px 4px;width:calc(100% + 32px);border-radius:18px 18px 0 0}
+  aside.uj{max-height:48%}
+  h2{font-size:23px}
 }
-@media(max-width:420px){#fiokBtn{padding:0 10px}}

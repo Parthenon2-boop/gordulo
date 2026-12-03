@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="stilus.css?v=4">
+<link rel="stylesheet" href="stilus.css?v=5">
 </head>
 <body>
 <div class="app">
@@ -21,7 +21,7 @@
     <svg width="44" height="30" viewBox="-50 -36 100 66" aria-hidden="true"><path d="M-46 26 Q4 22 48 26" fill="none" stroke="var(--acc)" stroke-width="4.4" stroke-linecap="round"/><path d="M-47 -14 H-31" stroke="var(--acc)" stroke-width="4.4" stroke-linecap="round"/><path d="M-42 -3 H-30" stroke="var(--acc)" stroke-width="4.4" stroke-linecap="round"/><path d="M-47 8 H-31" stroke="var(--acc)" stroke-width="4.4" stroke-linecap="round"/><circle cx="4" cy="0" r="21" fill="none" stroke="currentColor" stroke-width="6.5"/><circle cx="4" cy="0" r="14.5" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".7"/><path d="M4 0 L17.63 4.96 M4 0 L6.52 14.28 M4 0 L-7.11 9.32 M4 0 L-9.63 -4.96 M4 0 L1.48 -14.28 M4 0 L15.11 -9.32" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="4" cy="0" r="5" fill="currentColor"/><circle cx="4" cy="0" r="1.8" fill="var(--bg)"/><path d="M-12 -24 A29 29 0 0 1 17 -27" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/></svg>
     <b>Gördülő</b><span>babakocsis térkép</span>
   </a>
-  <form id="kereso" class="kereso" role="search"><input type="search" id="hely" placeholder="Település, utca…" aria-label="Hely keresése" autocomplete="off"></form>
+  <form id="kereso" class="kereso" role="search"><input type="search" id="hely" placeholder="Keresés…" aria-label="Hely keresése" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="talalatok"><ul id="talalatok" class="talalatok" role="listbox" hidden></ul></form>
   <button class="btn" id="fiokBtn" type="button">Belépés</button>
   <button class="btn pri" id="ujBtn" type="button">+ Új jelölés</button>
 </header>
@@ -37,6 +37,6 @@
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

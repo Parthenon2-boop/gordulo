@@ -8,7 +8,7 @@ const ST = {g: 'Könnyen járható', y: 'Nehézkes', r: 'Nem járható'};
 const COL = {g: '#1f9d55', y: '#e39b0f', r: '#d93a2b'};
 const TAGS = ['széles járda', 'keskeny járda', 'sima burkolat', 'macskakő', 'magas padka', 'süllyesztett padka', 'lépcső', 'rámpa', 'lift', 'autók a járdán', 'építkezés', 'kátyú', 'pelenkázó', 'játszótér', 'árnyékos', 'pad'];
 
-let user = null, profil = null, sel = null, view = 'list', draft = null, recovery = false;
+let user = null, profil = null, sel = null, view = 'list', draft = null, recovery = false, nagyLista = false;
 const flt = {g: true, y: true, r: true};
 const items = new Map(), layers = new Map();
 const $ = id => document.getElementById(id);
@@ -102,15 +102,61 @@ async function refreshItem(id) {
 }
 
 /* hely keresése (OpenStreetMap Nominatim) és saját hely */
+// gépelés közbeni javaslatok: Photon (OSM-alapú, erre készült; a Nominatim tiltja az automatikus kiegészítést)
+const hely = $('hely'), talL = $('talalatok');
+let talalatok = [], talAkt = -1, talSeq = 0, talIdo = null;
+const talCim = p => {
+  const fo = p.name || [p.street, p.housenumber].filter(Boolean).join(' ') || p.city || '';
+  const hol = [p.street && p.name ? p.street : '', p.city !== fo ? p.city : '', p.county].filter(Boolean);
+  return {fo, hol: [...new Set(hol)].slice(0, 2).join(', ')};
+};
+function talMutat() {
+  const van = talalatok.length > 0;
+  talL.hidden = !van; hely.setAttribute('aria-expanded', van);
+  talL.innerHTML = talalatok.map((f, i) => { const c = talCim(f.properties);
+    return `<li role="option" id="tal${i}" aria-selected="${i === talAkt}" data-i="${i}"><b>${esc(c.fo)}</b>${c.hol ? `<small>${esc(c.hol)}</small>` : ''}</li>`; }).join('');
+  if (talAkt >= 0) hely.setAttribute('aria-activedescendant', 'tal' + talAkt); else hely.removeAttribute('aria-activedescendant');
+}
+function talBezar() { talalatok = []; talAkt = -1; talMutat(); }
+async function talKeres(q) {
+  const s = ++talSeq;
+  try {
+    const r = await fetch('https://photon.komoot.io/api/?limit=6&lang=default&bbox=16.1,45.7,22.95,48.6&lat=' + map.getCenter().lat.toFixed(3) + '&lon=' + map.getCenter().lng.toFixed(3) + '&q=' + encodeURIComponent(q));
+    const j = await r.json();
+    if (s !== talSeq) return;
+    const latott = new Set();
+    talalatok = (j.features || []).filter(f => { const c = talCim(f.properties), k = c.fo + '|' + c.hol; if (!c.fo || latott.has(k)) return false; latott.add(k); return true; });
+    talAkt = -1; talMutat();
+    return talalatok;
+  } catch (err) { if (s === talSeq) talBezar(); return null; }
+}
+function talValaszt(f) {
+  const e = f.properties.extent, [lng, lat] = f.geometry.coordinates;
+  if (e) map.fitBounds([[e[3], e[0]], [e[1], e[2]]], {maxZoom: 17}); else map.setView([lat, lng], 17);
+  hely.value = talCim(f.properties).fo; talBezar(); hely.blur();
+}
+hely.addEventListener('input', () => {
+  clearTimeout(talIdo);
+  const q = hely.value.trim();
+  if (q.length < 3) { talSeq++; talBezar(); return; }
+  talIdo = setTimeout(() => talKeres(q), 300);
+});
+hely.addEventListener('keydown', e => {
+  if (!talalatok.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); talAkt = (talAkt + (e.key === 'ArrowDown' ? 1 : -1) + talalatok.length) % talalatok.length; talMutat(); }
+  else if (e.key === 'Escape') talBezar();
+});
+talL.addEventListener('mousedown', e => e.preventDefault());   // ne vesszen el a fókusz a kattintás előtt
+talL.addEventListener('click', e => { const li = e.target.closest('li'); if (li) talValaszt(talalatok[+li.dataset.i]); });
+hely.addEventListener('blur', () => setTimeout(talBezar, 150));
 $('kereso').addEventListener('submit', async e => {
   e.preventDefault();
-  const q = $('hely').value.trim(); if (!q) return;
-  try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=hu&limit=1&accept-language=hu&q=' + encodeURIComponent(q));
-    const j = await r.json();
-    if (j[0]) { const bb = j[0].boundingbox.map(Number); map.fitBounds([[bb[0], bb[2]], [bb[1], bb[3]]], {maxZoom: 17}); $('hely').blur(); }
-    else { $('hely').value = ''; $('hely').placeholder = 'Nem találtam: ' + q; }
-  } catch (err) { $('hely').placeholder = 'A keresés most nem elérhető'; }
+  const q = hely.value.trim(); if (!q) return;
+  clearTimeout(talIdo);
+  if (talAkt >= 0 && talalatok[talAkt]) return talValaszt(talalatok[talAkt]);
+  const l = await talKeres(q);
+  if (l && l[0]) talValaszt(l[0]);
+  else { hely.value = ''; hely.placeholder = l ? 'Nem találtam: ' + q : 'A keresés most nem elérhető'; }
 });
 let holKor = null;
 $('holBtn').addEventListener('click', () => map.locate({setView: true, maxZoom: 17}));
@@ -198,7 +244,8 @@ function renderList() {
   const b = map.getBounds();
   const vis = [...items.values()].filter(it => flt[it.allapot] && b.intersects(L.latLngBounds([it.min_lat, it.min_lng], [it.max_lat, it.max_lng])));
   const cnt = s => [...items.values()].filter(it => it.allapot === s).length;
-  panel.innerHTML = `<h2>Merre gördüljünk?</h2>
+  panel.innerHTML = `<button type="button" class="lapfej" data-act="nagyit" aria-expanded="${nagyLista}">${nagyLista ? '▾ Kicsinyítés' : `Jelölések (${vis.length}) ▸`}</button>
+  <h2>Merre gördüljünk?</h2>
   <p class="sub">Szülők jelölik, hol lehet kényelmesen tolni a babakocsit, és hol akad el. Koppints egy színes vonalra vagy tűre a térképen${user ? ', vagy jelölj be újat.' : '. Jelölni belépés után tudsz.'}</p>
   <div class="filters">${['g', 'y', 'r'].map(s => `<button type="button" class="fb st-${s}" data-act="flt" data-s="${s}" aria-pressed="${flt[s]}">${ST[s]} (${cnt(s)})</button>`).join('')}</div>
   <h3>Ezen a térképrészleten (${vis.length})</h3>
@@ -418,7 +465,8 @@ panel.addEventListener('click', async e => {
     if (!t) t = await refreshItem(b.dataset.id);
     if (t) { open(t.id); map.fitBounds([[t.min_lat, t.min_lng], [t.max_lat, t.max_lng]], {maxZoom: 18, padding: [40, 40]}); }
   }
-  else if (act === 'back') { const p = sel; sel = null; view = 'list'; if (p && items.get(p)) drawItem(items.get(p)); render(); }
+  else if (act === 'nagyit') { nagyLista = !nagyLista; render(); panel.scrollTop = 0; }
+  else if (act === 'back') { nagyLista = false; const p = sel; sel = null; view = 'list'; if (p && items.get(p)) drawItem(items.get(p)); render(); }
   else if (act === 'auth') { view = 'auth'; render(); }
   else if (act === 'aMode') renderAuth(b.dataset.m);
   else if (act === 'kilep') { await sb.auth.signOut(); view = 'list'; render(); }
@@ -502,6 +550,9 @@ function render() {
   $('map').classList.toggle('add', adding);
   $('ujBtn').disabled = adding;
   if (!adding) draftLayer.clearLayers();
+  // telefonon: lista = kis doboz a térkép szélén; minden más (és a kinagyított lista) = nagy lap
+  panel.classList.toggle('nagy', view !== 'list' || nagyLista);
+  panel.classList.toggle('uj', adding);
   if (view === 'list') renderList();
   else if (view === 'detail') renderDetail();
   else if (view === 'new') renderNew();
