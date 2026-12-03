@@ -36,13 +36,23 @@ jobs:
             echo "::error::Hiányzik az ANDROID_KEYSTORE_B64 vagy az ANDROID_KEYSTORE_PASS tárolótitok."
             exit 1
           fi
-          echo "$KS" | base64 -d > "$RUNNER_TEMP/gordulo.p12"
+          # bemásoláskor becsúszott szóközök/sortörések nélkül
+          printf '%s' "$KS" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/gordulo.p12"
+          export PASS_TISZTA="$(printf '%s' "$PASS" | tr -d '\r\n')"
+          echo "::add-mask::$PASS_TISZTA"
+          echo "A kulcsfájl ujjlenyomata: $(sha256sum "$RUNNER_TEMP/gordulo.p12" | cut -c1-16)"
+          if openssl pkcs12 -in "$RUNNER_TEMP/gordulo.p12" -passin env:PASS_TISZTA -noout; then
+            echo "A jelszó illik a kulcshoz."
+          else
+            echo "::error::A jelszó (ANDROID_KEYSTORE_PASS) nem illik a kulcshoz, vagy a kulcs (ANDROID_KEYSTORE_B64) csonka."
+            exit 1
+          fi
+          echo "KEYSTORE_PASS=$PASS_TISZTA" >> "$GITHUB_ENV"
 
       - name: Fordítás
         working-directory: android
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/gordulo.p12
-          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           VERSION_CODE: ${{ github.run_number }}
         run: gradle assembleRelease --no-daemon --stacktrace
 
