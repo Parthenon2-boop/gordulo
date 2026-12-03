@@ -17,13 +17,16 @@ const HELYEK = {
     kerdes: 'Milyen a pelenkázó?', pelda: 'pl. Pelenkázó a bevásárlóközpont földszintjén', hsz: 'Milyen ez a pelenkázó?'},
   szoptato: {nev: 'Szoptatóhely', tobb: 'Szoptatóhelyek', st: {g: 'Nyugodt, kényelmes', y: 'Megfelelő', r: 'Nem ajánlott'},
     tags: ['ingyenes', 'csak vásárlóknak', 'külön szoba', 'zárható', 'paraván, függöny', 'kényelmes ülés', 'csendes', 'fűtött', 'pelenkázó a közelben', 'kézmosó', 'ivóvíz', 'babakocsival bejárható', 'nyitvatartáshoz kötött'],
-    kerdes: 'Milyen a szoptatóhely?', pelda: 'pl. Babaszoba a könyvtár első emeletén', hsz: 'Milyen ez a szoptatóhely?'}
+    kerdes: 'Milyen a szoptatóhely?', pelda: 'pl. Babaszoba a könyvtár első emeletén', hsz: 'Milyen ez a szoptatóhely?'},
+  lift: {nev: 'Lift', tobb: 'Liftek', st: {g: 'Működik, kényelmes', y: 'Néha nem működik, szűkös', r: 'Nem működik'},
+    tags: ['metró', 'aluljáró', 'vasútállomás', 'villamos-, HÉV-megálló', 'felüljáró', 'bevásárlóközpont', 'tágas, befér a babakocsi', 'szűk', 'gyakran rossz', 'üvegfalú', 'tiszta', 'koszos', 'nyitvatartáshoz kötött'],
+    kerdes: 'Milyen a lift?', pelda: 'pl. Lift a metróállomás déli kijáratánál', hsz: 'Milyen ez a lift?'}
 };
-const TIPUS = {pont: 'Pont', szakasz: 'Útszakasz', jatszoter: 'Játszótér', pelenkazo: 'Pelenkázó', szoptato: 'Szoptatóhely'};
+const TIPUS = {pont: 'Pont', szakasz: 'Útszakasz', jatszoter: 'Játszótér', pelenkazo: 'Pelenkázó', szoptato: 'Szoptatóhely', lift: 'Lift'};
 const stNev = (tipus, s) => (HELYEK[tipus]?.st || ST)[s];
 
 let user = null, profil = null, sel = null, view = 'list', draft = null, recovery = false, nagyLista = false;
-const flt = {g: true, y: true, r: true, jatszoter: true, pelenkazo: true, szoptato: true};
+const flt = {g: true, y: true, r: true, jatszoter: true, pelenkazo: true, szoptato: true, lift: true};
 const latszik = it => HELYEK[it.tipus] ? flt[it.tipus] : flt[it.allapot];
 const items = new Map(), layers = new Map();
 const $ = id => document.getElementById(id);
@@ -69,7 +72,9 @@ const HINTA = '<path d="M-8.5 -16 L-5.5 -33 H5.5 L8.5 -16" fill="none" stroke="#
 const CUMI = '<rect x="-2.6" y="-37" width="5.2" height="4" rx="2.4" fill="#fff"/><rect x="-5" y="-33.4" width="10" height="3" rx="1" fill="#fff"/><rect x="-5.6" y="-29.6" width="11.2" height="14" rx="3.4" fill="#fff"/><path d="M-5.6 -24.5 H-1.5 M-5.6 -20.5 H-1.5" stroke="var(--pinc)" stroke-width="1.3"/>';
 // tejcsepp szívvel (szoptatóhely)
 const CSEPP = '<path d="M0 -37 C-3 -32 -7.5 -27.5 -7.5 -22.5 A7.5 7.5 0 0 0 7.5 -22.5 C7.5 -27.5 3 -32 0 -37Z" fill="#fff"/><path d="M0 -18.6 C-4.2 -21.2 -4.4 -24.6 -2.1 -25.4 C-1 -25.8 -0.2 -25.1 0 -24.3 C0.2 -25.1 1 -25.8 2.1 -25.4 C4.4 -24.6 4.2 -21.2 0 -18.6Z" fill="var(--pinc)"/>';
-const IKON = {jatszoter: HINTA, pelenkazo: CUMI, szoptato: CSEPP};
+// liftfülke fel-le nyíllal
+const LIFT = '<rect x="-8" y="-35" width="16" height="18" rx="2.5" fill="#fff"/><path d="M0 -32.5 L4 -28 H-4Z M0 -19.5 L4 -24 H-4Z" fill="var(--pinc)"/>';
+const IKON = {jatszoter: HINTA, pelenkazo: CUMI, szoptato: CSEPP, lift: LIFT};
 const pinIcon = (st, on, fajta) => L.divIcon({
   className: 'pin' + (on ? ' on' : ''),
   iconSize: IKON[fajta] ? [34, 44] : [30, 40], iconAnchor: IKON[fajta] ? [17, 44] : [15, 40],

@@ -26,7 +26,7 @@ create trigger on_auth_user_created after insert on auth.users
 create table if not exists public.jelolesek (
   id uuid primary key default gen_random_uuid(),
   szerzo uuid not null default auth.uid() references public.profiles(id) on delete cascade,
-  tipus text not null check (tipus in ('pont','szakasz','jatszoter','pelenkazo','szoptato')),  -- jatszoter, pelenkazo, szoptato = pontként jelölt helyek
+  tipus text not null check (tipus in ('pont','szakasz','jatszoter','pelenkazo','szoptato','lift')),  -- jatszoter, pelenkazo, szoptato, lift = pontként jelölt helyek
   -- GeoJSON geometria: Point vagy LineString, [hosszúság, szélesség] sorrendben
   geom jsonb not null,
   -- befoglaló téglalap a gyors térképes lekérdezéshez
@@ -68,9 +68,9 @@ drop trigger if exists jelolesek_bbox_trg on public.jelolesek;
 create trigger jelolesek_bbox_trg before insert or update on public.jelolesek
   for each row execute function public.jeloles_bbox();
 
--- régebbi adatbázis frissítése (a játszótér, a pelenkázó és a szoptatóhely típus 2026-12-03-án került be)
+-- régebbi adatbázis frissítése (a játszótér, a pelenkázó, a szoptatóhely és a lift típus 2026-12-03-án került be)
 alter table public.jelolesek drop constraint if exists jelolesek_tipus_check;
-alter table public.jelolesek add constraint jelolesek_tipus_check check (tipus in ('pont','szakasz','jatszoter','pelenkazo','szoptato'));
+alter table public.jelolesek add constraint jelolesek_tipus_check check (tipus in ('pont','szakasz','jatszoter','pelenkazo','szoptato','lift'));
 
 -- ===== Értékelések (1–5 csillag, felhasználónként egy) =====
 create table if not exists public.ertekelesek (
