@@ -8,14 +8,21 @@ const ST = {g: 'Könnyen járható', y: 'Nehézkes', r: 'Nem járható'};
 const COL = {g: '#1f9d55', y: '#e39b0f', r: '#d93a2b'};
 const TAGS = ['széles járda', 'keskeny járda', 'sima burkolat', 'macskakő', 'magas padka', 'süllyesztett padka', 'lépcső', 'rámpa', 'lift', 'autók a járdán', 'építkezés', 'kátyú', 'pelenkázó', 'árnyékos', 'pad'];
 // játszótér: saját értékelési szintek és címkék
-const ST_J = {g: 'Kiváló játszótér', y: 'Megfelelő', r: 'Nem ajánlott'};
-const TAGS_J = ['babahinta', 'homokozó', 'csúszda', 'kisgyereknek való', 'kerítéses', 'babakocsival bejárható', 'gumiburkolat', 'árnyékos', 'pad', 'ivókút', 'mosdó', 'pelenkázó', 'tiszta', 'zsúfolt'];
-const TIPUS = {pont: 'Pont', szakasz: 'Útszakasz', jatszoter: 'Játszótér'};
-const stNev = (tipus, s) => (tipus === 'jatszoter' ? ST_J : ST)[s];
+// külön helyfajták (pontként jelölve): saját értékelési szintek, címkék, tűikon
+const HELYEK = {
+  jatszoter: {nev: 'Játszótér', tobb: 'Játszóterek', st: {g: 'Kiváló játszótér', y: 'Megfelelő', r: 'Nem ajánlott'},
+    tags: ['babahinta', 'homokozó', 'csúszda', 'kisgyereknek való', 'kerítéses', 'babakocsival bejárható', 'gumiburkolat', 'árnyékos', 'pad', 'ivókút', 'mosdó', 'pelenkázó', 'tiszta', 'zsúfolt'],
+    kerdes: 'Milyen a játszótér?', pelda: 'pl. Városmajori játszótér', hsz: 'Milyen ez a játszótér?'},
+  pelenkazo: {nev: 'Pelenkázó', tobb: 'Pelenkázók', st: {g: 'Tiszta, jól felszerelt', y: 'Megfelelő', r: 'Nem ajánlott'},
+    tags: ['ingyenes', 'fizetős', 'csak vásárlóknak', 'babakocsival bejárható', 'akadálymentes', 'férfimosdóban is', 'külön babaszoba', 'szoptatósarok', 'meleg víz', 'pelenkakuka', 'kézmosó', 'tiszta', 'nyitvatartáshoz kötött'],
+    kerdes: 'Milyen a pelenkázó?', pelda: 'pl. Pelenkázó a bevásárlóközpont földszintjén', hsz: 'Milyen ez a pelenkázó?'}
+};
+const TIPUS = {pont: 'Pont', szakasz: 'Útszakasz', jatszoter: 'Játszótér', pelenkazo: 'Pelenkázó'};
+const stNev = (tipus, s) => (HELYEK[tipus]?.st || ST)[s];
 
 let user = null, profil = null, sel = null, view = 'list', draft = null, recovery = false, nagyLista = false;
-const flt = {g: true, y: true, r: true, j: true};
-const latszik = it => it.tipus === 'jatszoter' ? flt.j : flt[it.allapot];
+const flt = {g: true, y: true, r: true, jatszoter: true, pelenkazo: true};
+const latszik = it => HELYEK[it.tipus] ? flt[it.tipus] : flt[it.allapot];
 const items = new Map(), layers = new Map();
 const $ = id => document.getElementById(id);
 const panel = $('panel');
@@ -57,10 +64,12 @@ const draftLayer = L.layerGroup().addTo(map);
 
 // a játszótér tűjében hinta, a többiben fehér pont
 const HINTA = '<path d="M-8.5 -16 L-5.5 -33 H5.5 L8.5 -16" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M-2.5 -33 V-23.5 M2.5 -33 V-23.5" stroke="#fff" stroke-width="1.4"/><rect x="-4.5" y="-24.5" width="9" height="2.6" rx="1.2" fill="#fff"/>';
-const pinIcon = (st, on, jt) => L.divIcon({
+const CUMI = '<rect x="-2.6" y="-37" width="5.2" height="4" rx="2.4" fill="#fff"/><rect x="-5" y="-33.4" width="10" height="3" rx="1" fill="#fff"/><rect x="-5.6" y="-29.6" width="11.2" height="14" rx="3.4" fill="#fff"/><path d="M-5.6 -24.5 H-1.5 M-5.6 -20.5 H-1.5" stroke="var(--pinc)" stroke-width="1.3"/>';
+const IKON = {jatszoter: HINTA, pelenkazo: CUMI};
+const pinIcon = (st, on, fajta) => L.divIcon({
   className: 'pin' + (on ? ' on' : ''),
-  iconSize: jt ? [34, 44] : [30, 40], iconAnchor: jt ? [17, 44] : [15, 40],
-  html: jt ? `<svg width="34" height="44" viewBox="-17 -44 34 44"><path d="M0 0 C-8 -10 -16 -17 -16 -26 A16 16 0 1 1 16 -26 C16 -17 8 -10 0 0Z" fill="${COL[st]}" stroke="#fff" stroke-width="2.5"/><g transform="translate(0 -1)">${HINTA}</g></svg>`
+  iconSize: IKON[fajta] ? [34, 44] : [30, 40], iconAnchor: IKON[fajta] ? [17, 44] : [15, 40],
+  html: IKON[fajta] ? `<svg width="34" height="44" viewBox="-17 -44 34 44" style="--pinc:${COL[st]}"><path d="M0 0 C-8 -10 -16 -17 -16 -26 A16 16 0 1 1 16 -26 C16 -17 8 -10 0 0Z" fill="${COL[st]}" stroke="#fff" stroke-width="2.5"/><g transform="translate(0 -1)">${IKON[fajta]}</g></svg>`
   : `<svg width="30" height="40" viewBox="-15 -40 30 40"><path d="M0 0 C-8 -10 -14 -17 -14 -25 A14 14 0 1 1 14 -25 C14 -17 8 -10 0 0Z" fill="${COL[st]}" stroke="#fff" stroke-width="2.5"/><circle cy="-25" r="5" fill="#fff"/></svg>`
 });
 const ll = c => [c[1], c[0]];
@@ -73,7 +82,7 @@ function drawItem(it) {
   const on = sel === it.id;
   let lay;
   if (it.tipus !== 'szakasz') {
-    lay = L.marker(ll(it.geom.coordinates), {icon: pinIcon(it.allapot, on, it.tipus === 'jatszoter'),title: it.nev, zIndexOffset: on ? 1000 : 0, keyboard: true});
+    lay = L.marker(ll(it.geom.coordinates), {icon: pinIcon(it.allapot, on, it.tipus),title: it.nev, zIndexOffset: on ? 1000 : 0, keyboard: true});
   } else {
     lay = L.polyline(it.geom.coordinates.map(ll), {color: COL[it.allapot], weight: on ? 11 : 7, opacity: .9, lineCap: 'round', lineJoin: 'round'});
   }
@@ -252,13 +261,13 @@ $('fiokBtn').addEventListener('click', () => { view = 'auth'; render(); });
 function renderList() {
   const b = map.getBounds();
   const vis = [...items.values()].filter(it => latszik(it) && b.intersects(L.latLngBounds([it.min_lat, it.min_lng], [it.max_lat, it.max_lng])));
-  const cnt = s => [...items.values()].filter(it => s === 'j' ? it.tipus === 'jatszoter' : it.tipus !== 'jatszoter' && it.allapot === s).length;
+  const cnt = s => [...items.values()].filter(it => HELYEK[s] ? it.tipus === s : !HELYEK[it.tipus] && it.allapot === s).length;
   panel.innerHTML = `<button type="button" class="lapfej" data-act="nagyit" aria-expanded="${nagyLista}">${nagyLista ? '▾ Kicsinyítés' : `Jelölések (${vis.length}) ▸`}</button>
   <h2>Merre gördüljünk?</h2>
-  <p class="sub">Szülők jelölik, hol lehet kényelmesen tolni a babakocsit, hol akad el, és hol van jó játszótér. Koppints egy színes vonalra vagy tűre a térképen${user ? ', vagy jelölj be újat.' : '. Jelölni belépés után tudsz.'}</p>
-  <div class="filters">${['g', 'y', 'r'].map(s => `<button type="button" class="fb st-${s}" data-act="flt" data-s="${s}" aria-pressed="${flt[s]}">${ST[s]} (${cnt(s)})</button>`).join('')}<button type="button" class="fb jt" data-act="flt" data-s="j" aria-pressed="${flt.j}">Játszóterek (${cnt('j')})</button></div>
+  <p class="sub">Babakocsis szülők térképe: itt jelöljük egymásnak, hol lehet kényelmesen tolni a babakocsit, hol akad el, és hol van jó játszótér vagy pelenkázó. Koppints egy színes vonalra vagy tűre a térképen${user ? ', vagy jelölj be újat.' : '. Jelölni belépés után tudsz.'}</p>
+  <div class="filters">${['g', 'y', 'r'].map(s => `<button type="button" class="fb st-${s}" data-act="flt" data-s="${s}" aria-pressed="${flt[s]}">${ST[s]} (${cnt(s)})</button>`).join('')}${Object.entries(HELYEK).map(([k, h]) => `<button type="button" class="fb jt" data-act="flt" data-s="${k}" aria-pressed="${flt[k]}">${h.tobb} (${cnt(k)})</button>`).join('')}</div>
   <h3>Ezen a térképrészleten (${vis.length})</h3>
-  <ul class="list">${vis.length ? vis.slice(0, 100).map(it => `<li><button type="button" class="st-${it.allapot}" data-act="open" data-id="${esc(it.id)}"><i class="dot${it.tipus === 'jatszoter' ? ' jt' : ''}"></i><b>${esc(it.nev)}</b><span class="stars">${it.ertekeles_db ? starStr(it.atlag) : ''}</span><small>${TIPUS[it.tipus]}${it.tipus === 'jatszoter' ? ' · ' + ST_J[it.allapot] : ''}${it.cimkek.length ? ' · ' + it.cimkek.map(esc).join(', ') : ''} · ${it.hozzaszolas_db} hozzászólás</small></button></li>`).join('')
+  <ul class="list">${vis.length ? vis.slice(0, 100).map(it => `<li><button type="button" class="st-${it.allapot}" data-act="open" data-id="${esc(it.id)}"><i class="dot${HELYEK[it.tipus] ? ' jt' : ''}"></i><b>${esc(it.nev)}</b><span class="stars">${it.ertekeles_db ? starStr(it.atlag) : ''}</span><small>${TIPUS[it.tipus]}${HELYEK[it.tipus] ? ' · ' + stNev(it.tipus, it.allapot) : ''}${it.cimkek.length ? ' · ' + it.cimkek.map(esc).join(', ') : ''} · ${it.hozzaszolas_db} hozzászólás</small></button></li>`).join('')
     : `<li class="box">Itt még nincs jelölés. ${user ? 'Legyél te az első: „+ Új jelölés”.' : 'Lépj be, és legyél te az első!'}</li>`}</ul>
   ${map.getZoom() < 11 ? '<p class="small">Nagyíts rá egy településre, hogy lásd a jelöléseket.</p>' : ''}
   <p class="small" style="margin-top:20px"><a href="adatvedelem.html">Adatkezelési tájékoztató</a> · Térkép: © OpenStreetMap-közreműködők</p>`;
@@ -285,7 +294,7 @@ async function renderDetail() {
   ${it.mar_nem_db >= 3 && it.mar_nem_db > it.igy_van_db ? '<p class="small" style="margin-top:8px">Többen jelezték, hogy már nem így van.</p>' : ''}
   <h3>Hozzászólások (${it.hozzaszolas_db})</h3>
   <div id="coms"><p class="small">Betöltés…</p></div>
-  ${user ? `<label class="f" for="ctext">Új hozzászólás</label><textarea id="ctext" maxlength="1000" placeholder="${it.tipus === 'jatszoter' ? 'Milyen ez a játszótér?' : 'Milyen volt itt babakocsival?'}"></textarea>
+  ${user ? `<label class="f" for="ctext">Új hozzászólás</label><textarea id="ctext" maxlength="1000" placeholder="${HELYEK[it.tipus]?.hsz || 'Milyen volt itt babakocsival?'}"></textarea>
   <p class="msg" id="cMsg"></p><div class="row"><button type="button" class="btn pri" data-act="com">Küldés</button></div>` : '<p class="box">Hozzászólni belépés után tudsz. <button type="button" class="link" data-act="auth" style="padding:0;min-height:0">Belépés</button></p>'}
   <div class="row" style="margin-top:20px">
     ${user && !sajat ? '<button type="button" class="link" data-act="report">Jelentés a moderátornak</button>' : ''}
@@ -371,15 +380,15 @@ function startNew() {
 $('ujBtn').addEventListener('click', startNew);
 
 function renderNew() {
-  const jt = draft.t === 'jatszoter';
+  const h = HELYEK[draft.t];
   panel.innerHTML = `<button type="button" class="back" data-act="cancel">‹ Mégse</button><h2>Új jelölés</h2>
-  <div class="seg seg3">${Object.entries(TIPUS).map(([k, v]) => `<button type="button" data-act="nt" data-t="${k}" aria-pressed="${draft.t === k}">${v}</button>`).join('')}</div>
+  <div class="seg seg4">${Object.entries(TIPUS).map(([k, v]) => `<button type="button" data-act="nt" data-t="${k}" aria-pressed="${draft.t === k}">${v}</button>`).join('')}</div>
   <p class="loc" id="loc"></p>
-  <label class="f" for="nname">Megnevezés</label><input type="text" id="nname" maxlength="80" value="${esc(draft.name)}" placeholder="${jt ? 'pl. Városmajori játszótér' : 'pl. Rámpa a könyvtár bejáratánál'}">
-  <span class="f">${jt ? 'Milyen a játszótér?' : 'Milyen babakocsival?'}</span>
+  <label class="f" for="nname">Megnevezés</label><input type="text" id="nname" maxlength="80" value="${esc(draft.name)}" placeholder="${h ? h.pelda : 'pl. Rámpa a könyvtár bejáratánál'}">
+  <span class="f">${h ? h.kerdes : 'Milyen babakocsival?'}</span>
   <div class="stsel">${['g', 'y', 'r'].map(s => `<button type="button" class="st-${s}" data-act="nst" data-s="${s}" aria-pressed="${draft.st === s}">${stNev(draft.t, s)}</button>`).join('')}</div>
-  <span class="f" style="margin-bottom:0">${jt ? 'Mi van ott?' : 'Címkék'}</span>
-  <div class="chips">${(jt ? TAGS_J : TAGS).map(t => `<button type="button" class="chip" data-act="tag" data-t="${esc(t)}" aria-pressed="${draft.tags.includes(t)}">${esc(t)}</button>`).join('')}</div>
+  <span class="f" style="margin-bottom:0">${h ? 'Mi van ott?' : 'Címkék'}</span>
+  <div class="chips">${(h ? h.tags : TAGS).map(t => `<button type="button" class="chip" data-act="tag" data-t="${esc(t)}" aria-pressed="${draft.tags.includes(t)}">${esc(t)}</button>`).join('')}</div>
   <label class="f" for="nphoto">Fotó (nem kötelező)</label><input type="file" id="nphoto" accept="image/*">
   <p class="small" style="margin:6px 0 0">Arcok, gyerekek és rendszámok ne látszódjanak rajta.</p><div class="prev" id="prev">${draft.prev ? `<img src="${draft.prev}" alt="Előnézet">` : ''}</div>
   <label class="f" for="nnote">Leírás</label><textarea id="nnote" maxlength="1000" placeholder="Mire figyeljenek a többiek?">${esc(draft.note)}</textarea>
@@ -404,7 +413,7 @@ function renderNew() {
 function drawDraft() {
   draftLayer.clearLayers();
   if (!draft || view !== 'new' || !draft.pts.length) return;
-  if (draft.t !== 'szakasz') L.marker(draft.pts[0], {icon: pinIcon(draft.st, true, draft.t === 'jatszoter'), interactive: false}).addTo(draftLayer);
+  if (draft.t !== 'szakasz') L.marker(draft.pts[0], {icon: pinIcon(draft.st, true, draft.t), interactive: false}).addTo(draftLayer);
   else {
     if (draft.pts.length > 1) L.polyline(draft.pts, {color: COL[draft.st], weight: 7, opacity: draft.keres ? .45 : .9, dashArray: draft.koveti ? null : '2 12', lineCap: 'round', lineJoin: 'round', interactive: false}).addTo(draftLayer);
     draft.wps.forEach(p => L.circleMarker(p, {radius: 7, color: COL[draft.st], weight: 4, fillColor: '#fff', fillOpacity: 1, interactive: false}).addTo(draftLayer));
@@ -537,7 +546,7 @@ panel.addEventListener('click', async e => {
   else if (act === 'nt') {
     const pontbol = draft.t !== 'szakasz' && b.dataset.t !== 'szakasz';   // pont ↔ játszótér: a hely maradhat
     draft.t = b.dataset.t; if (!pontbol) draft.pts = []; draft.wps = [];
-    const ok = draft.t === 'jatszoter' ? TAGS_J : TAGS; draft.tags = draft.tags.filter(t => ok.includes(t)); draft.utHiba = ''; utSeq++; draft.keres = false; renderNew(); }
+    const ok = HELYEK[draft.t]?.tags || TAGS; draft.tags = draft.tags.filter(t => ok.includes(t)); draft.utHiba = ''; utSeq++; draft.keres = false; renderNew(); }
   else if (act === 'kovet') { draft.koveti = b.checked; frissitUt(); }
   else if (act === 'igazit' && it) {
     let wps = it.geom.coordinates.map(ll);

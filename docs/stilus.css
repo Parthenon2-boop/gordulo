@@ -86,7 +86,8 @@ button.chip[aria-pressed=true]{background:var(--acc);color:var(--accink);border-
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .link{border:0;background:none;color:var(--mute);text-decoration:underline;font-size:14px;padding:10px 0;min-height:44px}
 .seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.seg.seg3{grid-template-columns:1fr 1fr 1fr}
+.seg.seg4{grid-template-columns:repeat(4,1fr)}
+.seg.seg4 button{padding:0 4px;font-size:15px}
 .seg button{min-height:44px;border:0;background:var(--bg);font-weight:700}
 .seg button[aria-pressed=true]{background:var(--acc);color:var(--accink)}
 .stsel{display:grid;gap:8px}
@@ -130,4 +131,5 @@ button.chip[aria-pressed=true]{background:var(--acc);color:var(--accink);border-
   aside.nagy .lapfej{margin:0 -16px 4px;width:calc(100% + 32px);border-radius:18px 18px 0 0}
   aside.uj{max-height:48%}
   h2{font-size:23px}
+  .seg.seg4{grid-template-columns:1fr 1fr}
 }
