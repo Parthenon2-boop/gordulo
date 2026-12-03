@@ -1,0 +1,197 @@
+-- Gördülő – adatbázis-séma (Supabase / Postgres)
+-- Futtatás: Supabase > SQL Editor. Többször is futtatható.
+
+-- ===== Profilok =====
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  nev text not null default 'Névtelen' check (char_length(nev) between 1 and 40),
+  moderator boolean not null default false,
+  letrehozva timestamptz not null default now()
+);
+
+-- új felhasználónál automatikus profil
+create or replace function public.uj_profil() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles(id, nev)
+  values (new.id, left(coalesce(nullif(new.raw_user_meta_data->>'nev',''), nullif(new.raw_user_meta_data->>'full_name',''), split_part(new.email,'@',1), 'Névtelen'), 40))
+  on conflict (id) do nothing;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.uj_profil();
+
+-- ===== Jelölések (pont vagy útszakasz) =====
+create table if not exists public.jelolesek (
+  id uuid primary key default gen_random_uuid(),
+  szerzo uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  tipus text not null check (tipus in ('pont','szakasz')),
+  -- GeoJSON geometria: Point vagy LineString, [hosszúság, szélesség] sorrendben
+  geom jsonb not null,
+  -- befoglaló téglalap a gyors térképes lekérdezéshez
+  min_lat double precision not null default 0, max_lat double precision not null default 0,
+  min_lng double precision not null default 0, max_lng double precision not null default 0,
+  allapot text not null check (allapot in ('g','y','r')),  -- könnyű / nehézkes / nem járható
+  nev text not null check (char_length(nev) between 2 and 80),
+  cimkek text[] not null default '{}',
+  leiras text check (char_length(leiras) <= 1000),
+  foto_ut text,                      -- fájl útja a 'fotok' tárolóban
+  rejtett boolean not null default false,   -- moderátor elrejtette
+  letrehozva timestamptz not null default now(),
+  modositva timestamptz not null default now()
+);
+create index if not exists jelolesek_bbox on public.jelolesek (min_lat, max_lat, min_lng, max_lng);
+
+-- befoglaló téglalap kiszámítása a geometriából
+create or replace function public.jeloles_bbox() returns trigger language plpgsql as $$
+declare k jsonb; lats double precision[]; lngs double precision[];
+begin
+  if new.geom->>'type' = 'Point' then
+    k := jsonb_build_array(new.geom->'coordinates');
+    if new.tipus <> 'pont' then raise exception 'pont típushoz Point kell'; end if;
+  elsif new.geom->>'type' = 'LineString' then
+    k := new.geom->'coordinates';
+    if new.tipus <> 'szakasz' or jsonb_array_length(k) < 2 or jsonb_array_length(k) > 200 then
+      raise exception 'szakaszhoz 2–200 pontos LineString kell'; end if;
+  else raise exception 'ismeretlen geometria'; end if;
+  select array_agg((e->>1)::double precision), array_agg((e->>0)::double precision) into lats, lngs from jsonb_array_elements(k) e;
+  new.min_lat := (select min(x) from unnest(lats) x); new.max_lat := (select max(x) from unnest(lats) x);
+  new.min_lng := (select min(x) from unnest(lngs) x); new.max_lng := (select max(x) from unnest(lngs) x);
+  -- Magyarország és környéke
+  if new.min_lat < 45.5 or new.max_lat > 48.7 or new.min_lng < 16 or new.max_lng > 23 then
+    raise exception 'a jelölés Magyarországon kívül esik'; end if;
+  new.modositva := now();
+  return new;
+end $$;
+drop trigger if exists jelolesek_bbox_trg on public.jelolesek;
+create trigger jelolesek_bbox_trg before insert or update on public.jelolesek
+  for each row execute function public.jeloles_bbox();
+
+-- ===== Értékelések (1–5 csillag, felhasználónként egy) =====
+create table if not exists public.ertekelesek (
+  jeloles uuid references public.jelolesek(id) on delete cascade,
+  szerzo uuid default auth.uid() references public.profiles(id) on delete cascade,
+  csillag int not null check (csillag between 1 and 5),
+  letrehozva timestamptz not null default now(),
+  primary key (jeloles, szerzo)
+);
+
+-- ===== „Még mindig így van?” szavazatok =====
+create table if not exists public.megerositesek (
+  jeloles uuid references public.jelolesek(id) on delete cascade,
+  szerzo uuid default auth.uid() references public.profiles(id) on delete cascade,
+  igy_van boolean not null,
+  letrehozva timestamptz not null default now(),
+  primary key (jeloles, szerzo)
+);
+
+-- ===== Hozzászólások =====
+create table if not exists public.hozzaszolasok (
+  id uuid primary key default gen_random_uuid(),
+  jeloles uuid not null references public.jelolesek(id) on delete cascade,
+  szerzo uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  szoveg text not null check (char_length(szoveg) between 1 and 1000),
+  rejtett boolean not null default false,
+  letrehozva timestamptz not null default now()
+);
+create index if not exists hozzaszolasok_jeloles on public.hozzaszolasok (jeloles, letrehozva);
+
+-- ===== Jelentések a moderátornak =====
+create table if not exists public.jelentesek (
+  id uuid primary key default gen_random_uuid(),
+  jeloles uuid references public.jelolesek(id) on delete cascade,
+  hozzaszolas uuid references public.hozzaszolasok(id) on delete cascade,
+  szerzo uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  ok text not null check (char_length(ok) between 1 and 500),
+  lezarva boolean not null default false,
+  letrehozva timestamptz not null default now(),
+  check (jeloles is not null or hozzaszolas is not null)
+);
+
+-- ===== Összesítő nézet a térképnek =====
+create or replace view public.jelolesek_osszes with (security_invoker = true) as
+select j.*, p.nev as szerzo_nev,
+  (select round(avg(csillag)::numeric,1) from public.ertekelesek e where e.jeloles = j.id) as atlag,
+  (select count(*) from public.ertekelesek e where e.jeloles = j.id) as ertekeles_db,
+  (select count(*) from public.megerositesek m where m.jeloles = j.id and m.igy_van) as igy_van_db,
+  (select count(*) from public.megerositesek m where m.jeloles = j.id and not m.igy_van) as mar_nem_db,
+  (select count(*) from public.hozzaszolasok h where h.jeloles = j.id and not h.rejtett) as hozzaszolas_db
+from public.jelolesek j join public.profiles p on p.id = j.szerzo;
+
+-- ===== Moderátor-e a bejelentkezett felhasználó =====
+create or replace function public.moderator_e() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select moderator from public.profiles where id = auth.uid()), false)
+$$;
+
+-- ===== Sorszintű jogosultságok (RLS) =====
+alter table public.profiles      enable row level security;
+alter table public.jelolesek     enable row level security;
+alter table public.ertekelesek   enable row level security;
+alter table public.megerositesek enable row level security;
+alter table public.hozzaszolasok enable row level security;
+alter table public.jelentesek    enable row level security;
+
+do $$ declare r record; begin
+  for r in select policyname, tablename from pg_policies where schemaname='public'
+    and tablename in ('profiles','jelolesek','ertekelesek','megerositesek','hozzaszolasok','jelentesek')
+  loop execute format('drop policy %I on public.%I', r.policyname, r.tablename); end loop;
+end $$;
+
+-- profil: mindenki olvashatja a nevet, mindenki csak a sajátját írja (moderátor-jelzőt nem)
+create policy profil_olvas on public.profiles for select using (true);
+-- (a moderator oszlopot nem írhatja: csak a nev oszlopra van update-jog, lásd lent)
+create policy profil_ir on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+-- jelölés: a nem rejtettet mindenki látja; beírni belépve lehet; módosítani/törölni a szerző vagy moderátor
+create policy jel_olvas on public.jelolesek for select using (not rejtett or szerzo = auth.uid() or public.moderator_e());
+create policy jel_uj on public.jelolesek for insert to authenticated with check (szerzo = auth.uid() and not rejtett);
+create policy jel_modosit on public.jelolesek for update to authenticated
+  using (szerzo = auth.uid() or public.moderator_e()) with check (szerzo = auth.uid() or public.moderator_e());
+create policy jel_torol on public.jelolesek for delete to authenticated using (szerzo = auth.uid() or public.moderator_e());
+
+-- értékelés, megerősítés: mindenki olvassa, mindenki a sajátját kezeli
+create policy ert_olvas on public.ertekelesek for select using (true);
+create policy ert_ir on public.ertekelesek for insert to authenticated with check (szerzo = auth.uid());
+create policy ert_mod on public.ertekelesek for update to authenticated using (szerzo = auth.uid()) with check (szerzo = auth.uid());
+create policy ert_tor on public.ertekelesek for delete to authenticated using (szerzo = auth.uid());
+create policy meg_olvas on public.megerositesek for select using (true);
+create policy meg_ir on public.megerositesek for insert to authenticated with check (szerzo = auth.uid());
+create policy meg_mod on public.megerositesek for update to authenticated using (szerzo = auth.uid()) with check (szerzo = auth.uid());
+create policy meg_tor on public.megerositesek for delete to authenticated using (szerzo = auth.uid());
+
+-- hozzászólás
+create policy hsz_olvas on public.hozzaszolasok for select using (not rejtett or szerzo = auth.uid() or public.moderator_e());
+create policy hsz_uj on public.hozzaszolasok for insert to authenticated with check (szerzo = auth.uid() and not rejtett);
+create policy hsz_mod on public.hozzaszolasok for update to authenticated
+  using (szerzo = auth.uid() or public.moderator_e()) with check (szerzo = auth.uid() or public.moderator_e());
+create policy hsz_tor on public.hozzaszolasok for delete to authenticated using (szerzo = auth.uid() or public.moderator_e());
+
+-- jelentés: bárki (belépve) küldhet; csak a moderátor látja és zárja le
+create policy jel2_uj on public.jelentesek for insert to authenticated with check (szerzo = auth.uid() and not lezarva);
+create policy jel2_olvas on public.jelentesek for select to authenticated using (public.moderator_e() or szerzo = auth.uid());
+create policy jel2_mod on public.jelentesek for update to authenticated using (public.moderator_e());
+
+-- ===== Hozzáférés az API-n át =====
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles, public.jelolesek, public.ertekelesek, public.megerositesek, public.hozzaszolasok, public.jelolesek_osszes to anon, authenticated;
+grant update (nev) on public.profiles to authenticated;
+grant insert, update, delete on public.jelolesek, public.ertekelesek, public.megerositesek, public.hozzaszolasok to authenticated;
+grant select, insert, update on public.jelentesek to authenticated;
+grant execute on function public.moderator_e() to anon, authenticated;
+
+-- ===== Fotótár =====
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('fotok', 'fotok', true, 3145728, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 3145728, allowed_mime_types = array['image/jpeg','image/png','image/webp'];
+
+drop policy if exists fotok_olvas on storage.objects;
+drop policy if exists fotok_feltolt on storage.objects;
+drop policy if exists fotok_torol on storage.objects;
+-- út: <felhasználó-id>/<fájlnév>
+create policy fotok_olvas on storage.objects for select using (bucket_id = 'fotok');
+create policy fotok_feltolt on storage.objects for insert to authenticated
+  with check (bucket_id = 'fotok' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy fotok_torol on storage.objects for delete to authenticated
+  using (bucket_id = 'fotok' and ((storage.foldername(name))[1] = auth.uid()::text or public.moderator_e()));

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gördülő – babakocsis térkép</title>
+<meta name="description" content="Közösségi térkép: hol lehet könnyen közlekedni babakocsival, és hol nem.">
+<meta name="theme-color" content="#1d2bd8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="ikon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="stilus.css">
+</head>
+<body>
+<div class="app">
+<header>
+  <a class="logo" href="./" aria-label="Gördülő kezdőlap">
+    <svg width="34" height="34" viewBox="-30 -46 70 54" aria-hidden="true"><circle cx="-12" cy="-4" r="6" fill="currentColor"/><circle cx="14" cy="-4" r="6" fill="currentColor"/><path d="M-22,-12 H18 Q18,-36 -2,-38 L-2,-12Z" fill="var(--acc)"/><path d="M-2,-38 Q-22,-38 -24,-14 L-2,-14Z" fill="currentColor"/><path d="M18,-12 L30,-34 h7" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+    <b>Gördülő</b><span>babakocsis térkép</span>
+  </a>
+  <form id="kereso" class="kereso" role="search"><input type="search" id="hely" placeholder="Település, utca…" aria-label="Hely keresése" autocomplete="off"></form>
+  <button class="btn" id="fiokBtn" type="button">Belépés</button>
+  <button class="btn pri" id="ujBtn" type="button">+ Új jelölés</button>
+</header>
+<main>
+  <div class="mapw">
+    <div id="map" aria-label="Térkép"></div>
+    <div class="hint" id="hint"></div>
+    <button class="hol" id="holBtn" type="button" aria-label="Hol vagyok?" title="Hol vagyok?"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg></button>
+    <div class="legend"><span><i style="background:var(--g)"></i>Könnyen járható</span><span><i style="background:var(--y)"></i>Nehézkes</span><span><i style="background:var(--r)"></i>Nem járható</span></div>
+  </div>
+  <aside id="panel" aria-live="polite"><p class="sub">Betöltés…</p></aside>
+</main>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

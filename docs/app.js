@@ -1,0 +1,469 @@
+/* Gördülő – babakocsis térkép */
+{
+const SB_URL = 'https://snjrccztjdadjmpodhpc.supabase.co';
+const SB_KEY = 'sb_publishable_cusqYposASgZL4IPe3WGTA_8GXkJhqq'; // nyilvános kulcs, a böngészőbe való
+const sb = supabase.createClient(SB_URL, SB_KEY);
+
+const ST = {g: 'Könnyen járható', y: 'Nehézkes', r: 'Nem járható'};
+const COL = {g: '#1f9d55', y: '#e39b0f', r: '#d93a2b'};
+const TAGS = ['széles járda', 'keskeny járda', 'sima burkolat', 'macskakő', 'magas padka', 'süllyesztett padka', 'lépcső', 'rámpa', 'lift', 'autók a járdán', 'építkezés', 'kátyú', 'pelenkázó', 'játszótér', 'árnyékos', 'pad'];
+
+let user = null, profil = null, sel = null, view = 'list', draft = null, recovery = false;
+const flt = {g: true, y: true, r: true};
+const items = new Map(), layers = new Map();
+const $ = id => document.getElementById(id);
+const panel = $('panel');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const starStr = v => [1, 2, 3, 4, 5].map(i => i <= Math.round(v || 0) ? '★' : '<span class="off">★</span>').join('');
+const fotoUrl = p => p ? sb.storage.from('fotok').getPublicUrl(p).data.publicUrl : '';
+const mikor = d => {
+  const s = (Date.now() - new Date(d)) / 1000;
+  if (s < 90) return 'most';
+  if (s < 3600) return Math.round(s / 60) + ' perce';
+  if (s < 86400) return Math.round(s / 3600) + ' órája';
+  if (s < 86400 * 30) return Math.round(s / 86400) + ' napja';
+  return new Date(d).toLocaleDateString('hu-HU');
+};
+const hibaSzoveg = e => {
+  const m = (e && (e.message || e.error_description)) || String(e);
+  if (/Invalid login credentials/i.test(m)) return 'Hibás e-mail-cím vagy jelszó.';
+  if (/Email not confirmed/i.test(m)) return 'Előbb erősítsd meg az e-mail-címedet a levélben kapott linkkel.';
+  if (/already registered/i.test(m)) return 'Ezzel az e-mail-címmel már regisztráltak. Lépj be, vagy kérj új jelszót.';
+  if (/Password should be at least/i.test(m)) return 'A jelszó legalább 6 karakter legyen.';
+  if (/rate limit/i.test(m)) return 'Túl sok próbálkozás, kérlek várj egy kicsit.';
+  if (/Magyarországon kívül/.test(m)) return 'A jelölés Magyarországon kívül esik.';
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'Nincs internetkapcsolat, vagy a szerver nem érhető el.';
+  return 'Hiba történt: ' + m;
+};
+
+/* ---------- térkép ---------- */
+let start = {c: [47.4979, 19.0402], z: 13};
+try { const s = JSON.parse(localStorage.getItem('gordulo-nezet')); if (s && s.c) start = s; } catch (e) {}
+const map = L.map('map', {zoomControl: false}).setView(start.c, start.z);
+L.control.zoom({zoomInTitle: 'Nagyítás', zoomOutTitle: 'Kicsinyítés'}).addTo(map);
+map.attributionControl.setPrefix('<a href="https://leafletjs.com" title="Térképkezelő program">Leaflet</a>');
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-közreműködők'
+}).addTo(map);
+const featLayer = L.layerGroup().addTo(map);
+const draftLayer = L.layerGroup().addTo(map);
+
+const pinIcon = (st, on) => L.divIcon({
+  className: 'pin' + (on ? ' on' : ''),
+  iconSize: [30, 40], iconAnchor: [15, 40],
+  html: `<svg width="30" height="40" viewBox="-15 -40 30 40"><path d="M0 0 C-8 -10 -14 -17 -14 -25 A14 14 0 1 1 14 -25 C14 -17 8 -10 0 0Z" fill="${COL[st]}" stroke="#fff" stroke-width="2.5"/><circle cy="-25" r="5" fill="#fff"/></svg>`
+});
+const ll = c => [c[1], c[0]];
+
+function drawItem(it) {
+  const old = layers.get(it.id);
+  if (old) featLayer.removeLayer(old);
+  layers.delete(it.id);
+  if (!flt[it.allapot]) return;
+  const on = sel === it.id;
+  let lay;
+  if (it.tipus === 'pont') {
+    lay = L.marker(ll(it.geom.coordinates), {icon: pinIcon(it.allapot, on), title: it.nev, zIndexOffset: on ? 1000 : 0, keyboard: true});
+  } else {
+    lay = L.polyline(it.geom.coordinates.map(ll), {color: COL[it.allapot], weight: on ? 11 : 7, opacity: .9, lineCap: 'round', lineJoin: 'round'});
+  }
+  lay.on('click', e => { if (view === 'new') { onMapClick(e); return; } L.DomEvent.stop(e); open(it.id); });
+  lay.addTo(featLayer);
+  if (on && lay.bringToFront) lay.bringToFront();
+  layers.set(it.id, lay);
+}
+const drawAll = () => items.forEach(drawItem);
+
+let loadTimer = null, loadSeq = 0;
+async function load() {
+  const b = map.getBounds(), seq = ++loadSeq;
+  const {data, error} = await sb.from('jelolesek_osszes').select('*')
+    .lte('min_lat', b.getNorth()).gte('max_lat', b.getSouth())
+    .lte('min_lng', b.getEast()).gte('max_lng', b.getWest())
+    .order('letrehozva', {ascending: false}).limit(500);
+  if (seq !== loadSeq) return;
+  if (error) { if (view === 'list') panel.innerHTML = `<p class="msg">${esc(hibaSzoveg(error))}</p>`; return; }
+  const ids = new Set(data.map(d => d.id));
+  items.forEach((v, k) => { if (!ids.has(k) && k !== sel) { items.delete(k); const l = layers.get(k); if (l) featLayer.removeLayer(l); layers.delete(k); } });
+  data.forEach(d => items.set(d.id, d));
+  drawAll();
+  if (view === 'list') renderList();
+}
+map.on('moveend', () => {
+  clearTimeout(loadTimer); loadTimer = setTimeout(load, 250);
+  try { const c = map.getCenter(); localStorage.setItem('gordulo-nezet', JSON.stringify({c: [c.lat, c.lng], z: map.getZoom()})); } catch (e) {}
+});
+
+async function refreshItem(id) {
+  const {data} = await sb.from('jelolesek_osszes').select('*').eq('id', id).maybeSingle();
+  if (data) { items.set(id, data); drawItem(data); } else { items.delete(id); const l = layers.get(id); if (l) featLayer.removeLayer(l); layers.delete(id); }
+  return data;
+}
+
+/* hely keresése (OpenStreetMap Nominatim) és saját hely */
+$('kereso').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('hely').value.trim(); if (!q) return;
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=hu&limit=1&accept-language=hu&q=' + encodeURIComponent(q));
+    const j = await r.json();
+    if (j[0]) { const bb = j[0].boundingbox.map(Number); map.fitBounds([[bb[0], bb[2]], [bb[1], bb[3]]], {maxZoom: 17}); $('hely').blur(); }
+    else { $('hely').value = ''; $('hely').placeholder = 'Nem találtam: ' + q; }
+  } catch (err) { $('hely').placeholder = 'A keresés most nem elérhető'; }
+});
+let holKor = null;
+$('holBtn').addEventListener('click', () => map.locate({setView: true, maxZoom: 17}));
+map.on('locationfound', e => { if (holKor) map.removeLayer(holKor); holKor = L.circle(e.latlng, {radius: Math.min(e.accuracy, 200), color: '#1d2bd8', weight: 2, fillOpacity: .12}).addTo(map); });
+map.on('locationerror', () => { $('hint').textContent = 'A helymeghatározás nem engedélyezett.'; $('hint').classList.add('on'); setTimeout(() => { if (view !== 'new') $('hint').classList.remove('on'); }, 3000); });
+
+/* ---------- belépés ---------- */
+async function loadProfil() {
+  profil = null;
+  if (user) { const {data} = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle(); profil = data; }
+  $('fiokBtn').textContent = user ? (profil?.nev || 'Fiókom') : 'Belépés';
+}
+sb.auth.onAuthStateChange((ev, session) => {
+  const was = user?.id;
+  user = session?.user || null;
+  if (ev === 'PASSWORD_RECOVERY') { recovery = true; view = 'auth'; }
+  if (was !== user?.id) setTimeout(async () => { await loadProfil(); render(); load(); }, 0);
+});
+
+function renderAuth(mode = 'be', uzenet = '') {
+  if (recovery) {
+    panel.innerHTML = `<h2>Új jelszó</h2><form id="authF"><label class="f" for="aJel">Új jelszó (legalább 6 karakter)</label><input type="password" id="aJel" autocomplete="new-password" required minlength="6">
+    <p class="msg" id="aMsg"></p><div class="row"><button class="btn pri" type="submit">Mentés</button></div></form>`;
+    $('authF').addEventListener('submit', async e => {
+      e.preventDefault();
+      const {error} = await sb.auth.updateUser({password: $('aJel').value});
+      if (error) { $('aMsg').textContent = hibaSzoveg(error); return; }
+      recovery = false; view = 'list'; render();
+    });
+    return;
+  }
+  if (user) {
+    panel.innerHTML = `<button type="button" class="back" data-act="back">‹ Vissza a térképhez</button><h2>Fiókom</h2>
+    <p class="sub">${esc(user.email)}</p>
+    <label class="f" for="pNev">Megjelenő név</label><input type="text" id="pNev" maxlength="40" value="${esc(profil?.nev)}">
+    <p class="small">Ez a név látszik a jelöléseid és hozzászólásaid mellett. Ne a teljes neved legyen, ha nem szeretnéd.</p>
+    <p class="msg" id="aMsg"></p>
+    <div class="row"><button class="btn pri" type="button" data-act="nevMent">Név mentése</button><button class="btn" type="button" data-act="kilep">Kilépés</button></div>
+    ${profil?.moderator ? '<div class="box"><b>Moderátor vagy.</b><div class="row"><button class="btn" type="button" data-act="mod">Jelentések megnyitása</button></div></div>' : ''}
+    <p class="small" style="margin-top:24px"><a href="adatvedelem.html">Adatkezelési tájékoztató</a></p>`;
+    return;
+  }
+  const reg = mode === 'reg', fel = mode === 'elf';
+  panel.innerHTML = `<button type="button" class="back" data-act="back">‹ Vissza a térképhez</button>
+  <h2>${reg ? 'Regisztráció' : fel ? 'Elfelejtett jelszó' : 'Belépés'}</h2>
+  ${uzenet ? `<p class="box">${esc(uzenet)}</p>` : ''}
+  <div class="seg" style="margin-top:12px"><button type="button" data-act="aMode" data-m="be" aria-pressed="${mode === 'be'}">Belépés</button><button type="button" data-act="aMode" data-m="reg" aria-pressed="${reg}">Regisztráció</button></div>
+  <form id="authF">
+  ${reg ? '<label class="f" for="aNev">Megjelenő név</label><input type="text" id="aNev" maxlength="40" autocomplete="nickname" required placeholder="pl. Kati, Bence apa">' : ''}
+  <label class="f" for="aEmail">E-mail-cím</label><input type="email" id="aEmail" autocomplete="email" required>
+  ${fel ? '' : `<label class="f" for="aJel">Jelszó${reg ? ' (legalább 6 karakter)' : ''}</label><input type="password" id="aJel" autocomplete="${reg ? 'new-password' : 'current-password'}" required minlength="6">`}
+  ${reg ? '<label class="row small" style="margin-top:14px;align-items:flex-start"><input type="checkbox" id="aOk" required style="width:22px;height:22px;margin:0"> <span>Elolvastam és elfogadom az <a href="adatvedelem.html" target="_blank">adatkezelési tájékoztatót</a>.</span></label>' : ''}
+  <p class="msg" id="aMsg"></p>
+  <div class="row"><button class="btn pri" type="submit">${reg ? 'Regisztrálok' : fel ? 'Link küldése' : 'Belépés'}</button>
+  ${mode === 'be' ? '<button type="button" class="link" data-act="aMode" data-m="elf">Elfelejtettem a jelszavam</button>' : ''}</div>
+  </form>`;
+  $('authF').addEventListener('submit', async e => {
+    e.preventDefault();
+    const email = $('aEmail').value.trim(), msg = $('aMsg'), vissza = location.origin + location.pathname;
+    msg.textContent = '';
+    const gomb = e.submitter || $('authF').querySelector('[type=submit]'); gomb.disabled = true;
+    try {
+      if (reg) {
+        const {data, error} = await sb.auth.signUp({email, password: $('aJel').value, options: {data: {nev: $('aNev').value.trim()}, emailRedirectTo: vissza}});
+        if (error) throw error;
+        if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error('already registered');
+        if (!data.session) renderAuth('be', 'Küldtünk egy megerősítő levelet a(z) ' + email + ' címre. Kattints a benne lévő linkre, utána be tudsz lépni.');
+      } else if (fel) {
+        const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: vissza});
+        if (error) throw error;
+        renderAuth('be', 'Ha van ilyen fiók, küldtünk egy linket az új jelszó megadásához.');
+      } else {
+        const {error} = await sb.auth.signInWithPassword({email, password: $('aJel').value});
+        if (error) throw error;
+        view = draft ? 'new' : 'list';
+      }
+    } catch (err) { msg.textContent = hibaSzoveg(err); }
+    gomb.disabled = false;
+  });
+}
+$('fiokBtn').addEventListener('click', () => { view = 'auth'; render(); });
+
+/* ---------- lista ---------- */
+function renderList() {
+  const b = map.getBounds();
+  const vis = [...items.values()].filter(it => flt[it.allapot] && b.intersects(L.latLngBounds([it.min_lat, it.min_lng], [it.max_lat, it.max_lng])));
+  const cnt = s => [...items.values()].filter(it => it.allapot === s).length;
+  panel.innerHTML = `<h2>Merre gördüljünk?</h2>
+  <p class="sub">Szülők jelölik, hol lehet kényelmesen tolni a babakocsit, és hol akad el. Koppints egy színes vonalra vagy tűre a térképen${user ? ', vagy jelölj be újat.' : '. Jelölni belépés után tudsz.'}</p>
+  <div class="filters">${['g', 'y', 'r'].map(s => `<button type="button" class="fb st-${s}" data-act="flt" data-s="${s}" aria-pressed="${flt[s]}">${ST[s]} (${cnt(s)})</button>`).join('')}</div>
+  <h3>Ezen a térképrészleten (${vis.length})</h3>
+  <ul class="list">${vis.length ? vis.slice(0, 100).map(it => `<li><button type="button" class="st-${it.allapot}" data-act="open" data-id="${esc(it.id)}"><i class="dot"></i><b>${esc(it.nev)}</b><span class="stars">${it.ertekeles_db ? starStr(it.atlag) : ''}</span><small>${it.tipus === 'szakasz' ? 'Útszakasz' : 'Pont'}${it.cimkek.length ? ' · ' + it.cimkek.map(esc).join(', ') : ''} · ${it.hozzaszolas_db} hozzászólás</small></button></li>`).join('')
+    : `<li class="box">Itt még nincs jelölés. ${user ? 'Legyél te az első: „+ Új jelölés”.' : 'Lépj be, és legyél te az első!'}</li>`}</ul>
+  ${map.getZoom() < 11 ? '<p class="small">Nagyíts rá egy településre, hogy lásd a jelöléseket.</p>' : ''}
+  <p class="small" style="margin-top:20px"><a href="adatvedelem.html">Adatkezelési tájékoztató</a> · Térkép: © OpenStreetMap-közreműködők</p>`;
+}
+
+/* ---------- részletek ---------- */
+let detSeq = 0;
+async function renderDetail() {
+  const it = items.get(sel);
+  if (!it) { view = 'list'; return render(); }
+  const seq = ++detSeq;
+  const sajat = user && it.szerzo === user.id, mod = profil?.moderator;
+  panel.innerHTML = `<button type="button" class="back" data-act="back">‹ Vissza a listához</button>
+  <div><span class="pill st-${it.allapot}">${ST[it.allapot]}</span><span class="kind">${it.tipus === 'szakasz' ? 'Útszakasz' : 'Pont'}</span>${it.rejtett ? '<span class="kind">· elrejtve</span>' : ''}</div>
+  <h2>${esc(it.nev)}</h2>
+  ${it.foto_ut ? `<figure><img src="${esc(fotoUrl(it.foto_ut))}" alt="Fotó: ${esc(it.nev)}" loading="lazy"></figure>` : ''}
+  <p class="small" style="margin-top:8px">Jelölte: ${esc(it.szerzo_nev)}, ${mikor(it.letrehozva)}</p>
+  ${it.cimkek.length ? `<div class="chips">${it.cimkek.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
+  ${it.leiras ? `<p class="desc">${esc(it.leiras)}</p>` : ''}
+  <div class="rate"><big>${it.ertekeles_db ? String(it.atlag).replace('.', ',') : '–'}</big><div><div class="stars">${starStr(it.atlag)}</div><div class="small">${it.ertekeles_db} értékelés</div></div></div>
+  <div class="my" id="my">${user ? 'Te értékelésed:' + [1, 2, 3, 4, 5].map(i => `<button type="button" data-act="rate" data-v="${i}" aria-label="${i} csillag">★</button>`).join('') : 'Értékelni belépés után tudsz.'}</div>
+  <h3>Még mindig így van?</h3>
+  <div class="valid"><button type="button" data-act="vote" data-v="1">Igen, így van (${it.igy_van_db})</button><button type="button" data-act="vote" data-v="0">Már nem (${it.mar_nem_db})</button></div>
+  ${it.mar_nem_db >= 3 && it.mar_nem_db > it.igy_van_db ? '<p class="small" style="margin-top:8px">Többen jelezték, hogy már nem így van.</p>' : ''}
+  <h3>Hozzászólások (${it.hozzaszolas_db})</h3>
+  <div id="coms"><p class="small">Betöltés…</p></div>
+  ${user ? `<label class="f" for="ctext">Új hozzászólás</label><textarea id="ctext" maxlength="1000" placeholder="Milyen volt itt babakocsival?"></textarea>
+  <p class="msg" id="cMsg"></p><div class="row"><button type="button" class="btn pri" data-act="com">Küldés</button></div>` : '<p class="box">Hozzászólni belépés után tudsz. <button type="button" class="link" data-act="auth" style="padding:0;min-height:0">Belépés</button></p>'}
+  <div class="row" style="margin-top:20px">
+    ${user && !sajat ? '<button type="button" class="link" data-act="report">Jelentés a moderátornak</button>' : ''}
+    ${sajat || mod ? '<button type="button" class="btn danger" data-act="del">Jelölés törlése</button>' : ''}
+    ${mod && !sajat ? `<button type="button" class="btn" data-act="hide">${it.rejtett ? 'Megjelenítés' : 'Elrejtés'}</button>` : ''}
+  </div><div id="repBox"></div>`;
+  const [coms, mine] = await Promise.all([
+    sb.from('hozzaszolasok').select('id,szoveg,letrehozva,szerzo,rejtett,profiles(nev)').eq('jeloles', it.id).order('letrehozva'),
+    user ? Promise.all([
+      sb.from('ertekelesek').select('csillag').eq('jeloles', it.id).eq('szerzo', user.id).maybeSingle(),
+      sb.from('megerositesek').select('igy_van').eq('jeloles', it.id).eq('szerzo', user.id).maybeSingle()
+    ]) : null
+  ]);
+  if (seq !== detSeq || view !== 'detail') return;
+  $('coms').innerHTML = coms.error ? `<p class="msg">${esc(hibaSzoveg(coms.error))}</p>`
+    : coms.data.length ? coms.data.map(c => `<div class="com"><b>${esc(c.profiles?.nev || 'Névtelen')}</b><span>${mikor(c.letrehozva)}${c.rejtett ? ' · elrejtve' : ''}</span><p>${esc(c.szoveg)}</p>
+      ${user && (c.szerzo === user.id || mod) ? `<button type="button" class="link" data-act="comDel" data-id="${esc(c.id)}" style="padding:4px 0;min-height:32px">Törlés</button>` : ''}
+      ${user && c.szerzo !== user.id ? `<button type="button" class="link" data-act="comRep" data-id="${esc(c.id)}" style="padding:4px 0;min-height:32px;margin-left:12px">Jelentés</button>` : ''}</div>`).join('')
+    : '<p class="small">Még nincs hozzászólás. Írd meg elsőként, milyen itt babakocsival.</p>';
+  if (mine) {
+    const r = mine[0].data?.csillag || 0, v = mine[1].data;
+    panel.querySelectorAll('[data-act=rate]').forEach(b => b.classList.toggle('on', +b.dataset.v <= r));
+    panel.dataset.myRate = r;
+    panel.dataset.myVote = v ? (v.igy_van ? '1' : '0') : '';
+    panel.querySelectorAll('[data-act=vote]').forEach(b => b.classList.toggle('on', v && b.dataset.v === (v.igy_van ? '1' : '0')));
+  }
+}
+function open(id) {
+  const prev = sel; sel = id; view = 'detail';
+  if (prev && items.get(prev)) drawItem(items.get(prev));
+  if (items.get(id)) drawItem(items.get(id));
+  render(); panel.scrollTop = 0;
+}
+function repForm(kind, id) {
+  $('repBox').innerHTML = `<div class="box"><label class="f" for="repOk" style="margin-top:0">Mi a gond vele?</label><textarea id="repOk" maxlength="500" placeholder="pl. arc látszik a képen, sértő hozzászólás, nem igaz"></textarea>
+  <p class="msg" id="repMsg"></p><div class="row"><button type="button" class="btn pri" data-act="repSend" data-k="${kind}" data-id="${esc(id)}">Jelentés küldése</button></div></div>`;
+  $('repOk').focus();
+}
+
+/* ---------- új jelölés ---------- */
+function startNew() {
+  if (!user) { draft = {t: 'pont', pts: [], st: 'g', name: '', tags: [], note: '', blob: null, prev: ''}; view = 'auth'; render(); renderAuth('be', 'Jelölni belépés után tudsz. Ha még nincs fiókod, regisztrálj, csak egy perc.'); return; }
+  draft = draft || {t: 'pont', pts: [], st: 'g', name: '', tags: [], note: '', blob: null, prev: ''};
+  view = 'new'; render(); panel.scrollTop = 0;
+}
+$('ujBtn').addEventListener('click', startNew);
+
+function renderNew() {
+  panel.innerHTML = `<button type="button" class="back" data-act="cancel">‹ Mégse</button><h2>Új jelölés</h2>
+  <div class="seg"><button type="button" data-act="nt" data-t="pont" aria-pressed="${draft.t === 'pont'}">Pont</button><button type="button" data-act="nt" data-t="szakasz" aria-pressed="${draft.t === 'szakasz'}">Útszakasz</button></div>
+  <p class="loc" id="loc"></p>
+  <label class="f" for="nname">Megnevezés</label><input type="text" id="nname" maxlength="80" value="${esc(draft.name)}" placeholder="pl. Rámpa a könyvtár bejáratánál">
+  <span class="f">Milyen babakocsival?</span>
+  <div class="stsel">${['g', 'y', 'r'].map(s => `<button type="button" class="st-${s}" data-act="nst" data-s="${s}" aria-pressed="${draft.st === s}">${ST[s]}</button>`).join('')}</div>
+  <span class="f" style="margin-bottom:0">Címkék</span>
+  <div class="chips">${TAGS.map(t => `<button type="button" class="chip" data-act="tag" data-t="${esc(t)}" aria-pressed="${draft.tags.includes(t)}">${esc(t)}</button>`).join('')}</div>
+  <label class="f" for="nphoto">Fotó (nem kötelező)</label><input type="file" id="nphoto" accept="image/*">
+  <p class="small" style="margin:6px 0 0">Arcok, gyerekek és rendszámok ne látszódjanak rajta.</p><div class="prev" id="prev">${draft.prev ? `<img src="${draft.prev}" alt="Előnézet">` : ''}</div>
+  <label class="f" for="nnote">Leírás</label><textarea id="nnote" maxlength="1000" placeholder="Mire figyeljenek a többiek?">${esc(draft.note)}</textarea>
+  <p class="msg" id="nmsg"></p><div class="row"><button type="button" class="btn pri" id="nsave" data-act="save">Mentés</button><button type="button" class="btn" data-act="cancel">Mégse</button></div>`;
+  $('nname').addEventListener('input', e => { draft.name = e.target.value; upNew(); });
+  $('nnote').addEventListener('input', e => { draft.note = e.target.value; });
+  $('nphoto').addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return;
+    const url = URL.createObjectURL(f), im = new Image();
+    im.onload = () => {
+      const sc = Math.min(1, 1280 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      cv.toBlob(b => { draft.blob = b; draft.prev = cv.toDataURL('image/jpeg', .6); $('prev').innerHTML = `<img src="${draft.prev}" alt="Előnézet">`; }, 'image/jpeg', .82);
+    };
+    im.onerror = () => { $('nmsg').textContent = 'Ezt a képet nem tudom megnyitni. Próbálj JPG-t vagy PNG-t.'; };
+    im.src = url;
+  });
+  upNew();
+}
+function drawDraft() {
+  draftLayer.clearLayers();
+  if (!draft || view !== 'new' || !draft.pts.length) return;
+  if (draft.t === 'pont') L.marker(draft.pts[0], {icon: pinIcon(draft.st, true), interactive: false}).addTo(draftLayer);
+  else {
+    L.polyline(draft.pts, {color: COL[draft.st], weight: 7, dashArray: '2 12', lineCap: 'round', interactive: false}).addTo(draftLayer);
+    draft.pts.forEach(p => L.circleMarker(p, {radius: 7, color: COL[draft.st], weight: 4, fillColor: '#fff', fillOpacity: 1, interactive: false}).addTo(draftLayer));
+  }
+}
+function upNew() {
+  if (!draft || view !== 'new') return;
+  const n = draft.pts.length, need = draft.t === 'pont' ? 1 : 2;
+  $('loc').innerHTML = draft.t === 'pont' ? (n ? 'Hely kijelölve. Koppints máshova, ha módosítanád.' : 'Koppints a térképen a helyre.')
+    : `Koppints sorban a szakasz pontjaira. Pontok: ${n}${n ? ' · <button type="button" class="link" data-act="undo" style="padding:0;min-height:0">utolsó törlése</button>' : ''}`;
+  $('hint').textContent = draft.t === 'pont' ? 'Koppints a helyre a térképen' : 'Koppints a szakasz pontjaira sorban';
+  $('nsave').disabled = n < need || draft.name.trim().length < 2;
+  $('nmsg').textContent = n < need ? (draft.t === 'pont' ? 'Jelöld ki a helyet a térképen.' : 'Legalább két pont kell a szakaszhoz.') : (draft.name.trim().length < 2 ? 'Adj nevet a jelölésnek.' : '');
+  drawDraft();
+}
+function onMapClick(e) {
+  if (view !== 'new' || !draft) return;
+  const p = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
+  if (draft.t === 'pont') draft.pts = [p]; else draft.pts.push(p);
+  upNew();
+}
+map.on('click', onMapClick);
+
+async function saveNew() {
+  const btn = $('nsave'); btn.disabled = true; $('nmsg').textContent = 'Mentés…';
+  let foto = null;
+  try {
+    if (draft.blob) {
+      foto = `${user.id}/${crypto.randomUUID()}.jpg`;
+      const up = await sb.storage.from('fotok').upload(foto, draft.blob, {contentType: 'image/jpeg', upsert: false});
+      if (up.error) throw up.error;
+    }
+    const geom = draft.t === 'pont' ? {type: 'Point', coordinates: [draft.pts[0][1], draft.pts[0][0]]} : {type: 'LineString', coordinates: draft.pts.map(p => [p[1], p[0]])};
+    const {data, error} = await sb.from('jelolesek').insert({tipus: draft.t, geom, allapot: draft.st, nev: draft.name.trim(), cimkek: draft.tags, leiras: draft.note.trim() || null, foto_ut: foto}).select('id').single();
+    if (error) throw error;
+    draft = null; draftLayer.clearLayers();
+    await refreshItem(data.id);
+    open(data.id);
+  } catch (err) {
+    if (foto) sb.storage.from('fotok').remove([foto]);
+    $('nmsg').textContent = hibaSzoveg(err); btn.disabled = false;
+  }
+}
+
+/* ---------- moderálás ---------- */
+async function renderMod() {
+  panel.innerHTML = `<button type="button" class="back" data-act="back">‹ Vissza</button><h2>Jelentések</h2><div id="modL"><p class="small">Betöltés…</p></div>`;
+  const {data, error} = await sb.from('jelentesek').select('id,ok,letrehozva,jeloles,hozzaszolas,jelolesek(nev,rejtett),hozzaszolasok(szoveg,rejtett,jeloles)').eq('lezarva', false).order('letrehozva');
+  if (view !== 'mod') return;
+  $('modL').innerHTML = error ? `<p class="msg">${esc(hibaSzoveg(error))}</p>` : data.length ? data.map(r => `<div class="box">
+    <b>${r.hozzaszolas ? 'Hozzászólás' : 'Jelölés'}:</b> ${esc(r.hozzaszolas ? r.hozzaszolasok?.szoveg : r.jelolesek?.nev)}
+    <p class="small" style="margin:4px 0">Indok: ${esc(r.ok)} · ${mikor(r.letrehozva)}</p>
+    <div class="row">${r.jeloles ? `<button type="button" class="btn" data-act="open" data-id="${esc(r.jeloles)}">Megnyitás</button>` : ''}
+    <button type="button" class="btn" data-act="modHide" data-r="${esc(r.id)}" data-k="${r.hozzaszolas ? 'h' : 'j'}" data-id="${esc(r.hozzaszolas || r.jeloles)}">Elrejtés és lezárás</button>
+    <button type="button" class="btn" data-act="modClose" data-r="${esc(r.id)}">Rendben van, lezárás</button></div></div>`).join('') : '<p class="box">Nincs nyitott jelentés.</p>';
+}
+
+/* ---------- események ---------- */
+panel.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, it = items.get(sel);
+  if (act === 'flt') { flt[b.dataset.s] = !flt[b.dataset.s]; drawAll(); renderList(); }
+  else if (act === 'open') {
+    let t = items.get(b.dataset.id);
+    if (!t) t = await refreshItem(b.dataset.id);
+    if (t) { open(t.id); map.fitBounds([[t.min_lat, t.min_lng], [t.max_lat, t.max_lng]], {maxZoom: 18, padding: [40, 40]}); }
+  }
+  else if (act === 'back') { const p = sel; sel = null; view = 'list'; if (p && items.get(p)) drawItem(items.get(p)); render(); }
+  else if (act === 'auth') { view = 'auth'; render(); }
+  else if (act === 'aMode') renderAuth(b.dataset.m);
+  else if (act === 'kilep') { await sb.auth.signOut(); view = 'list'; render(); }
+  else if (act === 'nevMent') {
+    const nev = $('pNev').value.trim();
+    if (!nev) { $('aMsg').textContent = 'A név nem lehet üres.'; return; }
+    const {error} = await sb.from('profiles').update({nev}).eq('id', user.id);
+    if (error) { $('aMsg').textContent = hibaSzoveg(error); return; }
+    await loadProfil(); $('aMsg').innerHTML = '<span class="ok">Elmentve.</span>';
+  }
+  else if (act === 'mod') { view = 'mod'; render(); }
+  else if (act === 'rate' && it && user) {
+    const v = +b.dataset.v;
+    const {error} = await sb.from('ertekelesek').upsert({jeloles: it.id, szerzo: user.id, csillag: v});
+    if (!error) { await refreshItem(it.id); renderDetail(); }
+  }
+  else if (act === 'vote' && it) {
+    if (!user) { view = 'auth'; render(); return; }
+    const v = b.dataset.v === '1', cur = panel.dataset.myVote;
+    const r = cur === b.dataset.v
+      ? await sb.from('megerositesek').delete().eq('jeloles', it.id).eq('szerzo', user.id)
+      : await sb.from('megerositesek').upsert({jeloles: it.id, szerzo: user.id, igy_van: v});
+    if (!r.error) { await refreshItem(it.id); renderDetail(); }
+  }
+  else if (act === 'com' && it) {
+    const t = $('ctext').value.trim(); if (!t) { $('ctext').focus(); return; }
+    b.disabled = true;
+    const {error} = await sb.from('hozzaszolasok').insert({jeloles: it.id, szoveg: t});
+    if (error) { $('cMsg').textContent = hibaSzoveg(error); b.disabled = false; return; }
+    await refreshItem(it.id); await renderDetail(); panel.scrollTop = panel.scrollHeight;
+  }
+  else if (act === 'comDel') {
+    if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Biztosan törlöd? Kattints újra.'; return; }
+    await sb.from('hozzaszolasok').delete().eq('id', b.dataset.id); await refreshItem(sel); renderDetail();
+  }
+  else if (act === 'report' && it) repForm('j', it.id);
+  else if (act === 'comRep') repForm('h', b.dataset.id);
+  else if (act === 'repSend') {
+    const ok = $('repOk').value.trim(); if (!ok) { $('repOk').focus(); return; }
+    const row = b.dataset.k === 'h' ? {hozzaszolas: b.dataset.id, ok} : {jeloles: b.dataset.id, ok};
+    const {error} = await sb.from('jelentesek').insert(row);
+    $('repBox').innerHTML = error ? `<p class="msg">${esc(hibaSzoveg(error))}</p>` : '<p class="box ok">Köszönjük, a moderátor megnézi.</p>';
+  }
+  else if (act === 'del' && it) {
+    if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Biztosan? Nem vonható vissza. Kattints újra.'; return; }
+    const {error} = await sb.from('jelolesek').delete().eq('id', it.id);
+    if (error) { $('repBox').innerHTML = `<p class="msg">${esc(hibaSzoveg(error))}</p>`; return; }
+    if (it.foto_ut) await sb.storage.from('fotok').remove([it.foto_ut]);
+    const l = layers.get(it.id); if (l) featLayer.removeLayer(l);
+    items.delete(it.id); layers.delete(it.id); sel = null; view = 'list'; render();
+  }
+  else if (act === 'hide' && it) { await sb.from('jelolesek').update({rejtett: !it.rejtett}).eq('id', it.id); await refreshItem(it.id); renderDetail(); }
+  else if (act === 'modHide') {
+    await sb.from(b.dataset.k === 'h' ? 'hozzaszolasok' : 'jelolesek').update({rejtett: true}).eq('id', b.dataset.id);
+    await sb.from('jelentesek').update({lezarva: true}).eq('id', b.dataset.r); load(); renderMod();
+  }
+  else if (act === 'modClose') { await sb.from('jelentesek').update({lezarva: true}).eq('id', b.dataset.r); renderMod(); }
+  else if (act === 'nt') { draft.t = b.dataset.t; draft.pts = []; renderNew(); }
+  else if (act === 'nst') { draft.st = b.dataset.s; panel.querySelectorAll('[data-act=nst]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawDraft(); }
+  else if (act === 'tag') { const t = b.dataset.t, i = draft.tags.indexOf(t); if (i < 0) draft.tags.push(t); else draft.tags.splice(i, 1); b.setAttribute('aria-pressed', i < 0); }
+  else if (act === 'undo') { draft.pts.pop(); upNew(); }
+  else if (act === 'cancel') { draft = null; draftLayer.clearLayers(); view = sel ? 'detail' : 'list'; render(); }
+  else if (act === 'save' && draft && user) saveNew();
+});
+
+function render() {
+  const adding = view === 'new';
+  $('hint').classList.toggle('on', adding);
+  $('map').classList.toggle('add', adding);
+  $('ujBtn').disabled = adding;
+  if (!adding) draftLayer.clearLayers();
+  if (view === 'list') renderList();
+  else if (view === 'detail') renderDetail();
+  else if (view === 'new') renderNew();
+  else if (view === 'auth') renderAuth();
+  else if (view === 'mod') renderMod();
+}
+
+/* indulás */
+(async () => {
+  const {data} = await sb.auth.getSession();
+  user = data.session?.user || null;
+  await loadProfil();
+  render(); load();
+})();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
