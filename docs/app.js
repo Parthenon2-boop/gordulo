@@ -277,6 +277,23 @@ function renderAuth(mode = 'be', uzenet = '') {
 $('fiokBtn').addEventListener('click', () => { view = 'auth'; render(); });
 
 /* ---------- lista ---------- */
+/* ---------- telefonra telepítés ---------- */
+const APK_URL = 'https://github.com/Parthenon2-boop/gordulo/releases/latest/download/gordulo.apk';
+const appban = /GorduloApp/.test(navigator.userAgent) || matchMedia('(display-mode: standalone)').matches;
+let telepito = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); telepito = e; if (view === 'telefon') render(); });
+function renderTelefon() {
+  panel.innerHTML = `<button type="button" class="back" data-act="back">‹ Vissza a térképhez</button>
+  <h2>Gördülő a telefonodon</h2>
+  <p class="sub">Telepítve saját ikonnal, teljes képernyőn indul, mint bármelyik alkalmazás.</p>
+  <h3>Android</h3>
+  <p><a class="btn pri" href="${APK_URL}">Alkalmazás letöltése (APK)</a></p>
+  <ol class="lepesek"><li>Töltsd le a fájlt, és nyisd meg.</li><li>Ha a telefon rákérdez, engedélyezd a telepítést ebből a forrásból.</li><li>Kész: a Gördülő ott lesz a többi alkalmazás között.</li></ol>
+  ${telepito ? '<p class="small">Letöltés nélkül is telepítheted, egy koppintással:</p><p><button type="button" class="btn" data-act="pwa">Telepítés most</button></p>' : ''}
+  <h3>iPhone, iPad</h3>
+  <ol class="lepesek"><li>Nyisd meg ezt az oldalt a <b>Safari</b>ban.</li><li>Koppints a <b>Megosztás</b> gombra (négyzet felfelé mutató nyíllal).</li><li>Válaszd a <b>Főképernyőhöz adás</b> lehetőséget, majd a <b>Hozzáadás</b> gombot.</li></ol>`;
+}
+
 function renderList() {
   const b = map.getBounds();
   const vis = [...items.values()].filter(it => latszik(it) && b.intersects(L.latLngBounds([it.min_lat, it.min_lng], [it.max_lat, it.max_lng])));
@@ -284,6 +301,7 @@ function renderList() {
   panel.innerHTML = `<button type="button" class="lapfej" data-act="nagyit" aria-expanded="${nagyLista}">${nagyLista ? '▾ Kicsinyítés' : `Jelölések (${vis.length}) ▸`}</button>
   <h2>Merre gördüljünk?</h2>
   <p class="sub">Babakocsis szülők térképe: itt jelöljük egymásnak, hol lehet kényelmesen tolni a babakocsit, hol akad el, és hol van jó játszótér vagy pelenkázó. Koppints egy színes vonalra vagy tűre a térképen${user ? ', vagy jelölj be újat.' : '. Jelölni belépés után tudsz.'}</p>
+  ${appban ? '' : '<button type="button" class="telefonra" data-act="telefon">📱 Telepítsd a telefonodra</button>'}
   <div class="filters">${['g', 'y', 'r'].map(s => `<button type="button" class="fb st-${s}" data-act="flt" data-s="${s}" aria-pressed="${flt[s]}">${ST[s]} (${cnt(s)})</button>`).join('')}${Object.entries(HELYEK).map(([k, h]) => `<button type="button" class="fb jt" data-act="flt" data-s="${k}" aria-pressed="${flt[k]}">${h.tobb} (${cnt(k)})</button>`).join('')}</div>
   <h3>Ezen a térképrészleten (${vis.length})</h3>
   <ul class="list">${vis.length ? vis.slice(0, 100).map(it => `<li><button type="button" class="st-${it.allapot}" data-act="open" data-id="${esc(it.id)}"><i class="dot${HELYEK[it.tipus] ? ' jt' : ''}"></i><b>${esc(it.nev)}</b><span class="stars">${it.ertekeles_db ? starStr(it.atlag) : ''}</span><small>${TIPUS[it.tipus]}${HELYEK[it.tipus] ? ' · ' + stNev(it.tipus, it.allapot) : ''}${it.cimkek.length ? ' · ' + it.cimkek.map(esc).join(', ') : ''} · ${it.hozzaszolas_db} hozzászólás</small></button></li>`).join('')
@@ -531,6 +549,8 @@ panel.addEventListener('click', async e => {
     await loadProfil(); $('aMsg').innerHTML = '<span class="ok">Elmentve.</span>';
   }
   else if (act === 'mod') { view = 'mod'; render(); }
+  else if (act === 'telefon') { view = 'telefon'; render(); panel.scrollTop = 0; }
+  else if (act === 'pwa' && telepito) { telepito.prompt(); telepito = null; }
   else if (act === 'rate' && it && user) {
     const v = +b.dataset.v;
     const {error} = await sb.from('ertekelesek').upsert({jeloles: it.id, szerzo: user.id, csillag: v});
@@ -614,6 +634,7 @@ function render() {
   else if (view === 'new') renderNew();
   else if (view === 'auth') renderAuth();
   else if (view === 'mod') renderMod();
+  else if (view === 'telefon') renderTelefon();
 }
 
 /* indulás */

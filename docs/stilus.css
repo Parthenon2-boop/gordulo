@@ -23,6 +23,11 @@ header{position:relative;z-index:1100;display:flex;align-items:center;gap:10px;p
 .talalatok small{color:var(--mute);font-size:13px}
 .btn{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--bg);font-weight:700;white-space:nowrap}
 .btn:hover{background:var(--soft)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+a.btn.pri{color:var(--accink)}
+.telefonra{border:0;background:none;color:var(--acc);font-weight:700;padding:0;margin:-4px 0 12px;min-height:36px;font-size:15px}
+.lepesek{margin:0 0 8px;padding-left:22px;color:var(--mute);font-size:15px}
+.lepesek li{margin:4px 0}
 .pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
 .pri:hover{background:color-mix(in srgb,var(--acc) 85%,#000)}
 .btn:disabled{opacity:.45;cursor:not-allowed}

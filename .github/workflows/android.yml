@@ -1,0 +1,59 @@
+# Gördülő Android-alkalmazás (APK) fordítása és kiadása.
+# Indul: kézzel (Actions → Android APK → Run workflow), vagy android-v* címkére.
+# Kell hozzá két tárolótitok: ANDROID_KEYSTORE_B64 (az aláírókulcs base64-ben) és ANDROID_KEYSTORE_PASS.
+# Az APK állandó letöltési címe: https://github.com/Parthenon2-boop/gordulo/releases/latest/download/gordulo.apk
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['android-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Aláírókulcs
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$PASS" ]; then
+            echo "::error::Hiányzik az ANDROID_KEYSTORE_B64 vagy az ANDROID_KEYSTORE_PASS tárolótitok."
+            exit 1
+          fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/gordulo.p12"
+
+      - name: Fordítás
+        working-directory: android
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/gordulo.p12
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: APK átnevezése
+        run: cp android/app/build/outputs/apk/release/app-release.apk gordulo.apk
+
+      - name: Kiadás
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('android-{0}', github.run_number) }}
+          name: Gördülő Android ${{ github.run_number }}
+          body: Gördülő telefonos alkalmazás Androidra. Telepítés után a térkép teljes képernyőn, saját ikonnal indul.
+          files: gordulo.apk
+          make_latest: true

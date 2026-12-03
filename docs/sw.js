@@ -1,6 +1,6 @@
 // Gördülő service worker: az alkalmazás vázát tárolja, hogy telepíthető legyen és gyorsan induljon.
 // A térképcsempéket és az adatbázist nem tárolja: azok mindig frissen jönnek a hálózatról.
-const CACHE = 'gordulo-v12';
+const CACHE = 'gordulo-v13';
 const SHELL = ['./', 'index.html', 'stilus.css', 'app.js', 'hatar.js', 'manifest.webmanifest', 'ikon.svg', 'ikon-192.png', 'ikon-512.png', 'adatvedelem.html'];
 
 self.addEventListener('install', e => {

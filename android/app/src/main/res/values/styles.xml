@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Gordulo" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#1d2bd8</item>
+        <item name="android:colorPrimaryDark">#1d2bd8</item>
+        <item name="android:colorAccent">#1d2bd8</item>
+        <item name="android:statusBarColor">#1d2bd8</item>
+        <item name="android:navigationBarColor">#1d2bd8</item>
+        <item name="android:windowBackground">#ffffff</item>
+    </style>
+</resources>
