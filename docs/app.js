@@ -44,7 +44,7 @@ L.control.zoom({zoomInTitle: 'Nagyítás', zoomOutTitle: 'Kicsinyítés'}).addTo
 map.attributionControl.setPrefix('<a href="https://leafletjs.com" title="Térképkezelő program">Leaflet</a>');
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-közreműködők'
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-közreműködők · Útvonal: <a href="https://routing.openstreetmap.de/about.html">FOSSGIS</a>'
 }).addTo(map);
 const featLayer = L.layerGroup().addTo(map);
 const draftLayer = L.layerGroup().addTo(map);
@@ -233,6 +233,7 @@ async function renderDetail() {
   <p class="msg" id="cMsg"></p><div class="row"><button type="button" class="btn pri" data-act="com">Küldés</button></div>` : '<p class="box">Hozzászólni belépés után tudsz. <button type="button" class="link" data-act="auth" style="padding:0;min-height:0">Belépés</button></p>'}
   <div class="row" style="margin-top:20px">
     ${user && !sajat ? '<button type="button" class="link" data-act="report">Jelentés a moderátornak</button>' : ''}
+    ${(sajat || mod) && it.tipus === 'szakasz' && it.geom.coordinates.length <= 25 ? '<button type="button" class="btn" data-act="igazit">Igazítás az úthoz</button>' : ''}
     ${sajat || mod ? '<button type="button" class="btn danger" data-act="del">Jelölés törlése</button>' : ''}
     ${mod && !sajat ? `<button type="button" class="btn" data-act="hide">${it.rejtett ? 'Megjelenítés' : 'Elrejtés'}</button>` : ''}
   </div><div id="repBox"></div>`;
@@ -269,10 +270,46 @@ function repForm(kind, id) {
   $('repOk').focus();
 }
 
+/* ---------- útvonal: a vonal kövesse az utat ---------- */
+// FOSSGIS gyalogos útvonaltervező (OpenStreetMap-adatokból): a koppintott pontokat utakon át köti össze
+const UT_URL = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
+async function utvonal(wps) {
+  if (wps.length < 2) return wps.slice();
+  const r = await fetch(UT_URL + wps.map(p => p[1] + ',' + p[0]).join(';') + '?overview=full&geometries=geojson');
+  const j = await r.json();
+  if (j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error(j.message || 'nincs útvonal');
+  return j.routes[0].geometry.coordinates.map(c => [+c[1].toFixed(6), +c[0].toFixed(6)]);
+}
+// Ramer–Douglas–Peucker egyszerűsítés, hogy a vonal legfeljebb `max` pontból álljon
+function egyszerusit(pts, max = 200) {
+  if (pts.length <= max) return pts;
+  const rdp = (a, eps) => {
+    if (a.length < 3) return a;
+    const [y1, x1] = a[0], [y2, x2] = a[a.length - 1], dx = x2 - x1, dy = y2 - y1, h = Math.hypot(dx, dy) || 1e-12;
+    let mi = 0, md = 0;
+    for (let i = 1; i < a.length - 1; i++) { const d = Math.abs(dy * a[i][1] - dx * a[i][0] + x2 * y1 - y2 * x1) / h; if (d > md) { md = d; mi = i; } }
+    return md > eps ? rdp(a.slice(0, mi + 1), eps).slice(0, -1).concat(rdp(a.slice(mi), eps)) : [a[0], a[a.length - 1]];
+  };
+  let eps = 0.000005, out = pts;
+  while (out.length > max) { out = rdp(pts, eps); eps *= 2; }
+  return out;
+}
+let utSeq = 0;
+async function frissitUt() {
+  const seq = ++utSeq, d = draft;
+  if (!d || d.t !== 'szakasz') return;
+  if (!d.koveti || d.wps.length < 2) { d.pts = d.wps.slice(); d.utHiba = ''; d.keres = false; upNew(); return; }
+  d.keres = true; upNew();
+  try { const p = await utvonal(d.wps); if (seq !== utSeq || d !== draft) return; d.pts = p; d.utHiba = ''; }
+  catch (e) { if (seq !== utSeq || d !== draft) return; d.pts = d.wps.slice(); d.utHiba = 'Az útvonaltervező most nem érhető el, ezért egyenessel kötöttem össze a pontokat.'; }
+  d.keres = false; upNew();
+}
+
 /* ---------- új jelölés ---------- */
+const ujDraft = () => ({t: 'pont', pts: [], wps: [], koveti: true, keres: false, utHiba: '', st: 'g', name: '', tags: [], note: '', blob: null, prev: ''});
 function startNew() {
-  if (!user) { draft = {t: 'pont', pts: [], st: 'g', name: '', tags: [], note: '', blob: null, prev: ''}; view = 'auth'; render(); renderAuth('be', 'Jelölni belépés után tudsz. Ha még nincs fiókod, regisztrálj, csak egy perc.'); return; }
-  draft = draft || {t: 'pont', pts: [], st: 'g', name: '', tags: [], note: '', blob: null, prev: ''};
+  if (!user) { draft = ujDraft(); view = 'auth'; render(); renderAuth('be', 'Jelölni belépés után tudsz. Ha még nincs fiókod, regisztrálj, csak egy perc.'); return; }
+  draft = draft || ujDraft();
   view = 'new'; render(); panel.scrollTop = 0;
 }
 $('ujBtn').addEventListener('click', startNew);
@@ -312,25 +349,28 @@ function drawDraft() {
   if (!draft || view !== 'new' || !draft.pts.length) return;
   if (draft.t === 'pont') L.marker(draft.pts[0], {icon: pinIcon(draft.st, true), interactive: false}).addTo(draftLayer);
   else {
-    L.polyline(draft.pts, {color: COL[draft.st], weight: 7, dashArray: '2 12', lineCap: 'round', interactive: false}).addTo(draftLayer);
-    draft.pts.forEach(p => L.circleMarker(p, {radius: 7, color: COL[draft.st], weight: 4, fillColor: '#fff', fillOpacity: 1, interactive: false}).addTo(draftLayer));
+    if (draft.pts.length > 1) L.polyline(draft.pts, {color: COL[draft.st], weight: 7, opacity: draft.keres ? .45 : .9, dashArray: draft.koveti ? null : '2 12', lineCap: 'round', lineJoin: 'round', interactive: false}).addTo(draftLayer);
+    draft.wps.forEach(p => L.circleMarker(p, {radius: 7, color: COL[draft.st], weight: 4, fillColor: '#fff', fillOpacity: 1, interactive: false}).addTo(draftLayer));
   }
 }
 function upNew() {
   if (!draft || view !== 'new') return;
-  const n = draft.pts.length, need = draft.t === 'pont' ? 1 : 2;
-  $('loc').innerHTML = draft.t === 'pont' ? (n ? 'Hely kijelölve. Koppints máshova, ha módosítanád.' : 'Koppints a térképen a helyre.')
-    : `Koppints sorban a szakasz pontjaira. Pontok: ${n}${n ? ' · <button type="button" class="link" data-act="undo" style="padding:0;min-height:0">utolsó törlése</button>' : ''}`;
-  $('hint').textContent = draft.t === 'pont' ? 'Koppints a helyre a térképen' : 'Koppints a szakasz pontjaira sorban';
-  $('nsave').disabled = n < need || draft.name.trim().length < 2;
-  $('nmsg').textContent = n < need ? (draft.t === 'pont' ? 'Jelöld ki a helyet a térképen.' : 'Legalább két pont kell a szakaszhoz.') : (draft.name.trim().length < 2 ? 'Adj nevet a jelölésnek.' : '');
+  const szak = draft.t === 'szakasz', n = szak ? draft.wps.length : draft.pts.length, need = szak ? 2 : 1;
+  $('loc').innerHTML = !szak ? (n ? 'Hely kijelölve. Koppints máshova, ha módosítanád.' : 'Koppints a térképen a helyre.')
+    : `Koppints a szakasz elejére, aztán a végére. Ha kanyarodik, közben is koppints egyet-egyet. Pontok: ${n}${n ? ' · <button type="button" class="link" data-act="undo" style="padding:0;min-height:0">utolsó törlése</button>' : ''}
+      <label class="row" style="margin-top:6px;font-size:15px;color:var(--ink)"><input type="checkbox" data-act="kovet" ${draft.koveti ? 'checked' : ''} style="width:22px;height:22px;margin:0"> A vonal kövesse az utat</label>
+      ${draft.keres ? '<span>Útvonal keresése…</span>' : ''}${draft.utHiba ? `<span style="color:var(--r)">${esc(draft.utHiba)}</span>` : ''}`;
+  $('hint').textContent = !szak ? 'Koppints a helyre a térképen' : n ? 'Koppints a következő pontra' : 'Koppints a szakasz elejére';
+  $('nsave').disabled = n < need || draft.name.trim().length < 2 || draft.keres;
+  $('nmsg').textContent = n < need ? (!szak ? 'Jelöld ki a helyet a térképen.' : 'Legalább két pont kell a szakaszhoz.') : (draft.name.trim().length < 2 ? 'Adj nevet a jelölésnek.' : '');
   drawDraft();
 }
 function onMapClick(e) {
   if (view !== 'new' || !draft) return;
   const p = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
-  if (draft.t === 'pont') draft.pts = [p]; else draft.pts.push(p);
-  upNew();
+  if (draft.t === 'pont') { draft.pts = [p]; upNew(); }
+  else if (draft.wps.length >= 50) { $('nmsg').textContent = 'Egy szakasz legfeljebb 50 pontból állhat.'; }
+  else { draft.wps.push(p); frissitUt(); }
 }
 map.on('click', onMapClick);
 
@@ -343,7 +383,7 @@ async function saveNew() {
       const up = await sb.storage.from('fotok').upload(foto, draft.blob, {contentType: 'image/jpeg', upsert: false});
       if (up.error) throw up.error;
     }
-    const geom = draft.t === 'pont' ? {type: 'Point', coordinates: [draft.pts[0][1], draft.pts[0][0]]} : {type: 'LineString', coordinates: draft.pts.map(p => [p[1], p[0]])};
+    const geom = draft.t === 'pont' ? {type: 'Point', coordinates: [draft.pts[0][1], draft.pts[0][0]]} : {type: 'LineString', coordinates: egyszerusit(draft.pts).map(p => [p[1], p[0]])};
     const {data, error} = await sb.from('jelolesek').insert({tipus: draft.t, geom, allapot: draft.st, nev: draft.name.trim(), cimkek: draft.tags, leiras: draft.note.trim() || null, foto_ut: foto}).select('id').single();
     if (error) throw error;
     draft = null; draftLayer.clearLayers();
@@ -436,10 +476,22 @@ panel.addEventListener('click', async e => {
     await sb.from('jelentesek').update({lezarva: true}).eq('id', b.dataset.r); load(); renderMod();
   }
   else if (act === 'modClose') { await sb.from('jelentesek').update({lezarva: true}).eq('id', b.dataset.r); renderMod(); }
-  else if (act === 'nt') { draft.t = b.dataset.t; draft.pts = []; renderNew(); }
+  else if (act === 'nt') { draft.t = b.dataset.t; draft.pts = []; draft.wps = []; draft.utHiba = ''; utSeq++; draft.keres = false; renderNew(); }
+  else if (act === 'kovet') { draft.koveti = b.checked; frissitUt(); }
+  else if (act === 'igazit' && it) {
+    let wps = it.geom.coordinates.map(ll);
+    if (wps.length > 25) { const k = Math.ceil(wps.length / 25); wps = wps.filter((p, i) => i % k === 0 || i === wps.length - 1); }
+    b.disabled = true; b.textContent = 'Útvonal keresése…';
+    try {
+      const pts = egyszerusit(await utvonal(wps));
+      const {error} = await sb.from('jelolesek').update({geom: {type: 'LineString', coordinates: pts.map(p => [p[1], p[0]])}}).eq('id', it.id);
+      if (error) throw error;
+      await refreshItem(it.id); renderDetail();
+    } catch (err) { b.disabled = false; b.textContent = 'Igazítás az úthoz'; $('repBox').innerHTML = `<p class="msg">${esc(/útvonal|fetch/i.test(String(err)) ? 'Az útvonaltervező most nem érhető el, próbáld később.' : hibaSzoveg(err))}</p>`; }
+  }
   else if (act === 'nst') { draft.st = b.dataset.s; panel.querySelectorAll('[data-act=nst]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawDraft(); }
   else if (act === 'tag') { const t = b.dataset.t, i = draft.tags.indexOf(t); if (i < 0) draft.tags.push(t); else draft.tags.splice(i, 1); b.setAttribute('aria-pressed', i < 0); }
-  else if (act === 'undo') { draft.pts.pop(); upNew(); }
+  else if (act === 'undo') { if (draft.t === 'szakasz') { draft.wps.pop(); frissitUt(); } else { draft.pts.pop(); upNew(); } }
   else if (act === 'cancel') { draft = null; draftLayer.clearLayers(); view = sel ? 'detail' : 'list'; render(); }
   else if (act === 'save' && draft && user) saveNew();
 });

@@ -1,6 +1,6 @@
 // GĂ¶rdĂĽlĹ‘ service worker: az alkalmazĂˇs vĂˇzĂˇt tĂˇrolja, hogy telepĂ­thetĹ‘ legyen Ă©s gyorsan induljon.
 // A tĂ©rkĂ©pcsempĂ©ket Ă©s az adatbĂˇzist nem tĂˇrolja: azok mindig frissen jĂ¶nnek a hĂˇlĂłzatrĂłl.
-const CACHE = 'gordulo-v2';
+const CACHE = 'gordulo-v3';
 const SHELL = ['./', 'index.html', 'stilus.css', 'app.js', 'manifest.webmanifest', 'ikon.svg', 'ikon-192.png', 'ikon-512.png', 'adatvedelem.html'];
 
 self.addEventListener('install', e => {
