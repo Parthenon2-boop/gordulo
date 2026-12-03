@@ -57,7 +57,17 @@ const hibaSzoveg = e => {
 /* ---------- térkép ---------- */
 let start = {c: [47.4979, 19.0402], z: 13};
 try { const s = JSON.parse(localStorage.getItem('gordulo-nezet')); if (s && s.c) start = s; } catch (e) {}
-const map = L.map('map', {zoomControl: false}).setView(start.c, start.z);
+const HU_KERET = L.latLngBounds([45.55, 15.75], [48.75, 23.25]);
+const map = L.map('map', {zoomControl: false, minZoom: 7, maxBounds: HU_KERET, maxBoundsViscosity: 1}).setView(start.c, Math.max(start.z, 7));
+if (!HU_KERET.contains(map.getCenter())) map.setView([47.4979, 19.0402], 13);
+map.createPane('maszk').style.zIndex = 350;
+// az országon kívüli rész kitakarva
+L.polygon([[[89, -179], [89, 179], [-89, 179], [-89, -179]], HU_HATAR], {pane: 'maszk', interactive: false, stroke: false, fillColor: '#eef0f5', fillOpacity: .92}).addTo(map);
+L.polygon(HU_HATAR, {pane: 'maszk', interactive: false, fill: false, color: '#1d2bd8', weight: 2, opacity: .55}).addTo(map);
+const magyarE = ([lat, lng]) => { let be = false;
+  for (let i = 0, j = HU_HATAR.length - 1; i < HU_HATAR.length; j = i++) { const [ya, xa] = HU_HATAR[i], [yb, xb] = HU_HATAR[j];
+    if ((ya > lat) !== (yb > lat) && lng < (xb - xa) * (lat - ya) / (yb - ya) + xa) be = !be; }
+  return be; };
 L.control.zoom({zoomInTitle: 'Nagyítás', zoomOutTitle: 'Kicsinyítés'}).addTo(map);
 map.attributionControl.setPrefix('<a href="https://leafletjs.com" title="Térképkezelő program">Leaflet</a>');
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -152,7 +162,7 @@ async function talKeres(q) {
     const j = await r.json();
     if (s !== talSeq) return;
     const latott = new Set();
-    talalatok = (j.features || []).filter(f => { const c = talCim(f.properties), k = c.fo + '|' + c.hol; if (!c.fo || latott.has(k)) return false; latott.add(k); return true; });
+    talalatok = (j.features || []).filter(f => { const c = talCim(f.properties), k = c.fo + '|' + c.hol; if (!c.fo || latott.has(k) || (f.properties.countrycode && f.properties.countrycode !== 'HU')) return false; latott.add(k); return true; });
     talAkt = -1; talMutat();
     return talalatok;
   } catch (err) { if (s === talSeq) talBezar(); return null; }
@@ -393,7 +403,7 @@ function renderNew() {
   panel.innerHTML = `<button type="button" class="back" data-act="cancel">‹ Mégse</button><h2>Új jelölés</h2>
   <div class="seg segt">${Object.entries(TIPUS).map(([k, v]) => `<button type="button" data-act="nt" data-t="${k}" aria-pressed="${draft.t === k}">${v}</button>`).join('')}</div>
   <p class="loc" id="loc"></p>
-  <label class="f" for="nname">Megnevezés</label><input type="text" id="nname" maxlength="80" value="${esc(draft.name)}" placeholder="${h ? h.pelda : 'pl. Rámpa a könyvtár bejáratánál'}">
+  <label class="f" for="nname">Megnevezés <span class="small">(nem kötelező)</span></label><input type="text" id="nname" maxlength="80" value="${esc(draft.name)}" placeholder="${h ? h.pelda : 'pl. Rámpa a könyvtár bejáratánál'}">
   <span class="f">${h ? h.kerdes : 'Milyen babakocsival?'}</span>
   <div class="stsel">${['g', 'y', 'r'].map(s => `<button type="button" class="st-${s}" data-act="nst" data-s="${s}" aria-pressed="${draft.st === s}">${stNev(draft.t, s)}</button>`).join('')}</div>
   <span class="f" style="margin-bottom:0">${h ? 'Mi van ott?' : 'Címkék'}</span>
@@ -436,18 +446,33 @@ function upNew() {
       <label class="row" style="margin-top:6px;font-size:15px;color:var(--ink)"><input type="checkbox" data-act="kovet" ${draft.koveti ? 'checked' : ''} style="width:22px;height:22px;margin:0"> A vonal kövesse az utat</label>
       ${draft.keres ? '<span>Útvonal keresése…</span>' : ''}${draft.utHiba ? `<span style="color:var(--r)">${esc(draft.utHiba)}</span>` : ''}`;
   $('hint').textContent = !szak ? 'Koppints a helyre a térképen' : n ? 'Koppints a következő pontra' : 'Koppints a szakasz elejére';
-  $('nsave').disabled = n < need || draft.name.trim().length < 2 || draft.keres;
-  $('nmsg').textContent = n < need ? (!szak ? 'Jelöld ki a helyet a térképen.' : 'Legalább két pont kell a szakaszhoz.') : (draft.name.trim().length < 2 ? 'Adj nevet a jelölésnek.' : '');
+  $('nsave').disabled = n < need || draft.keres;
+  $('nmsg').textContent = n < need ? (!szak ? 'Jelöld ki a helyet a térképen.' : 'Legalább két pont kell a szakaszhoz.') : '';
   drawDraft();
 }
 function onMapClick(e) {
   if (view !== 'new' || !draft) return;
   const p = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
+  if (!magyarE(p)) { $('nmsg').textContent = 'Csak Magyarországon belül lehet jelölni.'; return; }
   if (draft.t !== 'szakasz') { draft.pts = [p]; upNew(); }
   else if (draft.wps.length >= 50) { $('nmsg').textContent = 'Egy szakasz legfeljebb 50 pontból állhat.'; }
   else { draft.wps.push(p); frissitUt(); }
 }
 map.on('click', onMapClick);
+
+// ha nincs megadva név: típus + a hely utcája/neve (Photon visszakeresés), különben csak a típus
+async function autoNev(d) {
+  const alap = HELYEK[d.t]?.nev || (d.t === 'szakasz' ? 'Útszakasz' : 'Jelölés');
+  const [lat, lng] = d.pts[Math.floor(d.pts.length / 2)];
+  try {
+    const ac = new AbortController(); setTimeout(() => ac.abort(), 3000);
+    const j = await (await fetch(`https://photon.komoot.io/reverse?lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}&lang=default`, {signal: ac.signal})).json();
+    const p = j.features?.[0]?.properties || {};
+    const hol = [p.street || p.name, p.district || p.city].filter(Boolean);
+    if (hol.length) return (alap + ' – ' + [...new Set(hol)].join(', ')).slice(0, 80);
+  } catch (e) {}
+  return alap;
+}
 
 async function saveNew() {
   const btn = $('nsave'); btn.disabled = true; $('nmsg').textContent = 'Mentés…';
@@ -459,7 +484,7 @@ async function saveNew() {
       if (up.error) throw up.error;
     }
     const geom = draft.t !== 'szakasz' ? {type: 'Point', coordinates: [draft.pts[0][1], draft.pts[0][0]]} : {type: 'LineString', coordinates: egyszerusit(draft.pts).map(p => [p[1], p[0]])};
-    const {data, error} = await sb.from('jelolesek').insert({tipus: draft.t, geom, allapot: draft.st, nev: draft.name.trim(), cimkek: draft.tags, leiras: draft.note.trim() || null, foto_ut: foto}).select('id').single();
+    const {data, error} = await sb.from('jelolesek').insert({tipus: draft.t, geom, allapot: draft.st, nev: draft.name.trim().length >= 2 ? draft.name.trim() : await autoNev(draft), cimkek: draft.tags, leiras: draft.note.trim() || null, foto_ut: foto}).select('id').single();
     if (error) throw error;
     draft = null; draftLayer.clearLayers();
     await refreshItem(data.id);
