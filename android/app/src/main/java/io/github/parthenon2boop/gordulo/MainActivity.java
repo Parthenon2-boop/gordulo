@@ -17,7 +17,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 /**
- * A Gördülő weboldalát nyitja meg teljes képernyőn.
+ * A Gördülünk weboldalát nyitja meg teljes képernyőn.
  * Az oldal saját címein belül marad; minden más link (pl. OpenStreetMap) a böngészőben nyílik.
  * Kezeli a helymeghatározást (Hol vagyok? gomb) és a fotófeltöltést.
  */

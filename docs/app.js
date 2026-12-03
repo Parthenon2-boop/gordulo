@@ -1,4 +1,4 @@
-/* Gördülő – babakocsis térkép */
+/* Gördülünk – babakocsis térkép */
 {
 const SB_URL = 'https://snjrccztjdadjmpodhpc.supabase.co';
 const SB_KEY = 'sb_publishable_cusqYposASgZL4IPe3WGTA_8GXkJhqq'; // nyilvános kulcs, a böngészőbe való
@@ -284,11 +284,11 @@ let telepito = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); telepito = e; if (view === 'telefon') render(); });
 function renderTelefon() {
   panel.innerHTML = `<button type="button" class="back" data-act="back">‹ Vissza a térképhez</button>
-  <h2>Gördülő a telefonodon</h2>
+  <h2>Gördülünk a telefonodon</h2>
   <p class="sub">Telepítve saját ikonnal, teljes képernyőn indul, mint bármelyik alkalmazás.</p>
   <h3>Android</h3>
   <p><a class="btn pri" href="${APK_URL}">Alkalmazás letöltése (APK)</a></p>
-  <ol class="lepesek"><li>Töltsd le a fájlt, és nyisd meg.</li><li>Ha a telefon rákérdez, engedélyezd a telepítést ebből a forrásból.</li><li>Kész: a Gördülő ott lesz a többi alkalmazás között.</li></ol>
+  <ol class="lepesek"><li>Töltsd le a fájlt, és nyisd meg.</li><li>Ha a telefon rákérdez, engedélyezd a telepítést ebből a forrásból.</li><li>Kész: a Gördülünk ott lesz a többi alkalmazás között.</li></ol>
   ${telepito ? '<p class="small">Letöltés nélkül is telepítheted, egy koppintással:</p><p><button type="button" class="btn" data-act="pwa">Telepítés most</button></p>' : ''}
   <h3>iPhone, iPad</h3>
   <ol class="lepesek"><li>Nyisd meg ezt az oldalt a <b>Safari</b>ban.</li><li>Koppints a <b>Megosztás</b> gombra (négyzet felfelé mutató nyíllal).</li><li>Válaszd a <b>Főképernyőhöz adás</b> lehetőséget, majd a <b>Hozzáadás</b> gombot.</li></ol>`;

@@ -1,4 +1,4 @@
-﻿# Gördülő – babakocsis térkép
+﻿# Gördülünk – babakocsis térkép
 
 Közösségi térkép: szülők jelölik, hol lehet kényelmesen közlekedni babakocsival, és hol nem.
 

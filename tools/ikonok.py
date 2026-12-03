@@ -1,4 +1,4 @@
-"""Gördülő babakocsi-rajz: ikon.svg + ikon-192/512.png + a fejléc logója.
+"""Gördülünk babakocsi-rajz: ikon.svg + ikon-192/512.png + a fejléc logója.
 
 A babakocsi oldalnézetben: mély mózeskosaras test, bordás lehajtható tető,
 ívelt tolókar, rugós váz és két küllős kerék. Száguld: előre dől, a kerekek mögött

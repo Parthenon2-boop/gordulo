@@ -1,4 +1,4 @@
-# Gördülő Android-alkalmazás (APK) fordítása és kiadása.
+# Gördülünk Android-alkalmazás (APK) fordítása és kiadása.
 # Indul: kézzel (Actions → Android APK → Run workflow), vagy android-v* címkére.
 # Kell hozzá két tárolótitok: ANDROID_KEYSTORE_B64 (az aláírókulcs base64-ben) és ANDROID_KEYSTORE_PASS.
 # Az APK állandó letöltési címe: https://github.com/Parthenon2-boop/gordulo/releases/latest/download/gordulo.apk
@@ -63,7 +63,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('android-{0}', github.run_number) }}
-          name: Gördülő Android ${{ github.run_number }}
-          body: Gördülő telefonos alkalmazás Androidra. Telepítés után a térkép teljes képernyőn, saját ikonnal indul.
+          name: Gördülünk Android ${{ github.run_number }}
+          body: Gördülünk telefonos alkalmazás Androidra. Telepítés után a térkép teljes képernyőn, saját ikonnal indul.
           files: gordulo.apk
           make_latest: true

@@ -1,4 +1,4 @@
--- Gördülő – adatbázis-séma (Supabase / Postgres)
+-- Gördülünk – adatbázis-séma (Supabase / Postgres)
 -- Futtatás: Supabase > SQL Editor. Többször is futtatható.
 
 -- ===== Profilok =====

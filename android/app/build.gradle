@@ -1,4 +1,4 @@
-// Gördülő Android-alkalmazás: a weboldalt nyitja meg teljes képernyőn (WebView).
+// Gördülünk Android-alkalmazás: a weboldalt nyitja meg teljes képernyőn (WebView).
 // Aláírás: a GitHub-munkafolyamat adja a kulcsot környezeti változókban.
 plugins {
     id 'com.android.application'

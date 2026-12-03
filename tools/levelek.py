@@ -1,4 +1,4 @@
-"""Gördülő – a Supabase hitelesítő levelek magyar, formázott sablonjai.
+"""Gördülünk – a Supabase hitelesítő levelek magyar, formázott sablonjai.
 
 Kimenet: supabase/levelek/<sablon>.html és supabase/levelek/targyak.json.
 A sablonokat a Supabase felületén kell beilleszteni:
@@ -44,7 +44,7 @@ def level(cim, bekezdesek, tartalom, megjegyzes):
 <tr><td style="background:{KEK};padding:22px 28px">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
 <td style="vertical-align:middle"><img src="{OLDAL}ikon-192.png" width="44" height="44" alt="" style="display:block;border-radius:12px"></td>
-<td style="vertical-align:middle;padding-left:12px;font-family:{FONT};font-size:24px;font-weight:800;color:#ffffff">Gördülő</td>
+<td style="vertical-align:middle;padding-left:12px;font-family:{FONT};font-size:24px;font-weight:800;color:#ffffff">Gördülünk</td>
 </tr></table>
 <div style="font-family:{FONT};font-size:14px;color:#dfe3ff;margin-top:6px">Babakocsival járható utak térképe</div>
 </td></tr>
@@ -54,7 +54,7 @@ def level(cim, bekezdesek, tartalom, megjegyzes):
 <p style="margin:22px 0 0;font-size:13px;line-height:1.5;color:#6b7480">{megjegyzes}</p>
 </td></tr>
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #e8ebf0;font-size:12px;line-height:1.5;color:#8a939c">
-Ezt a levelet a <a href="{OLDAL}" style="color:{KEK}">Gördülő</a> küldte, mert ezzel az e-mail-címmel ({{{{ .Email }}}}) műveletet kezdeményeztek.
+Ezt a levelet a <a href="{OLDAL}" style="color:{KEK}">Gördülünk</a> küldte, mert ezzel az e-mail-címmel ({{{{ .Email }}}}) műveletet kezdeményeztek.
 Kérdésed van? Írj a suliinfo63@gmail.com címre.
 </td></tr>
 </table>
@@ -65,40 +65,40 @@ Kérdésed van? Írj a suliinfo63@gmail.com címre.
 
 SABLONOK = {
     "confirm-sign-up": (
-        "Erősítsd meg a regisztrációdat – Gördülő",
-        level("Üdv a Gördülőn!",
+        "Erősítsd meg a regisztrációdat – Gördülünk",
+        level("Üdv a Gördülünkben!",
               ["Köszönjük, hogy regisztráltál. Már csak egy lépés van hátra: erősítsd meg az e-mail-címedet.",
                "Utána jelölheted a térképen, hol könnyű és hol nehéz babakocsival közlekedni."],
               gomb("{{ .ConfirmationURL }}", "E-mail-cím megerősítése"),
               "Ha nem te regisztráltál, nyugodtan hagyd figyelmen kívül ezt a levelet, a fiók megerősítés nélkül nem lesz használható.")),
     "invite-user": (
-        "Meghívást kaptál a Gördülőbe",
+        "Meghívást kaptál a Gördülünkbe",
         level("Meghívást kaptál!",
-              ["Meghívtak a Gördülőbe, a babakocsival járható utak közösségi térképére.",
+              ["Meghívtak a Gördülünkbe, a babakocsival járható utak közösségi térképére.",
                "Kattints a gombra a fiókod létrehozásához."],
               gomb("{{ .ConfirmationURL }}", "Meghívás elfogadása"),
               "Ha nem számítottál erre a levélre, nyugodtan hagyd figyelmen kívül.")),
     "magic-link": (
-        "Belépési link – Gördülő",
-        level("Belépés a Gördülőbe",
+        "Belépési link – Gördülünk",
+        level("Belépés a Gördülünkbe",
               ["A lenti gombbal jelszó nélkül beléphetsz. Ha kódot kér az oldal, ezt add meg:"],
               kod("{{ .Token }}") + gomb("{{ .ConfirmationURL }}", "Belépés"),
               "A link rövid ideig érvényes, és csak egyszer használható. Ha nem te kérted, hagyd figyelmen kívül.")),
     "change-email": (
-        "Erősítsd meg az új e-mail-címedet – Gördülő",
+        "Erősítsd meg az új e-mail-címedet – Gördülünk",
         level("Új e-mail-cím megerősítése",
-              ["Kérted, hogy a Gördülő-fiókod e-mail-címe <b>{{ .Email }}</b> helyett <b>{{ .NewEmail }}</b> legyen.",
+              ["Kérted, hogy a Gördülünk-fiókod e-mail-címe <b>{{ .Email }}</b> helyett <b>{{ .NewEmail }}</b> legyen.",
                "A módosítás a gombra kattintás után lép életbe."],
               gomb("{{ .ConfirmationURL }}", "Új cím megerősítése"),
               "Ha nem te kérted a módosítást, ne kattints a gombra, és írj nekünk.")),
     "reset-password": (
-        "Új jelszó beállítása – Gördülő",
+        "Új jelszó beállítása – Gördülünk",
         level("Elfelejtetted a jelszavad?",
-              ["Semmi gond! A lenti gombbal új jelszót adhatsz meg a Gördülő-fiókodhoz."],
+              ["Semmi gond! A lenti gombbal új jelszót adhatsz meg a Gördülünk-fiókodhoz."],
               gomb("{{ .ConfirmationURL }}", "Új jelszó megadása"),
               "Ha nem te kérted, hagyd figyelmen kívül ezt a levelet: a jelszavad nem változik.")),
     "reauthentication": (
-        "Megerősítő kód – Gördülő",
+        "Megerősítő kód – Gördülünk",
         level("Megerősítő kód",
               ["Egy fontos módosítás előtt meg kell erősítenünk, hogy te vagy az. Írd be ezt a kódot az oldalon:"],
               kod("{{ .Token }}"),
