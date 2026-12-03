@@ -7,7 +7,6 @@ const sb = supabase.createClient(SB_URL, SB_KEY);
 const ST = {g: 'Könnyen járható', y: 'Nehézkes', r: 'Nem járható'};
 const COL = {g: '#1f9d55', y: '#e39b0f', r: '#d93a2b'};
 const TAGS = ['széles járda', 'keskeny járda', 'sima burkolat', 'macskakő', 'magas padka', 'süllyesztett padka', 'lépcső', 'rámpa', 'lift', 'autók a járdán', 'építkezés', 'kátyú', 'pelenkázó', 'árnyékos', 'pad'];
-// játszótér: saját értékelési szintek és címkék
 // külön helyfajták (pontként jelölve): saját értékelési szintek, címkék, tűikon
 const HELYEK = {
   jatszoter: {nev: 'Játszótér', tobb: 'Játszóterek', st: {g: 'Kiváló játszótér', y: 'Megfelelő', r: 'Nem ajánlott'},
@@ -15,13 +14,16 @@ const HELYEK = {
     kerdes: 'Milyen a játszótér?', pelda: 'pl. Városmajori játszótér', hsz: 'Milyen ez a játszótér?'},
   pelenkazo: {nev: 'Pelenkázó', tobb: 'Pelenkázók', st: {g: 'Tiszta, jól felszerelt', y: 'Megfelelő', r: 'Nem ajánlott'},
     tags: ['ingyenes', 'fizetős', 'csak vásárlóknak', 'babakocsival bejárható', 'akadálymentes', 'férfimosdóban is', 'külön babaszoba', 'szoptatósarok', 'meleg víz', 'pelenkakuka', 'kézmosó', 'tiszta', 'nyitvatartáshoz kötött'],
-    kerdes: 'Milyen a pelenkázó?', pelda: 'pl. Pelenkázó a bevásárlóközpont földszintjén', hsz: 'Milyen ez a pelenkázó?'}
+    kerdes: 'Milyen a pelenkázó?', pelda: 'pl. Pelenkázó a bevásárlóközpont földszintjén', hsz: 'Milyen ez a pelenkázó?'},
+  szoptato: {nev: 'Szoptatóhely', tobb: 'Szoptatóhelyek', st: {g: 'Nyugodt, kényelmes', y: 'Megfelelő', r: 'Nem ajánlott'},
+    tags: ['ingyenes', 'csak vásárlóknak', 'külön szoba', 'zárható', 'paraván, függöny', 'kényelmes ülés', 'csendes', 'fűtött', 'pelenkázó a közelben', 'kézmosó', 'ivóvíz', 'babakocsival bejárható', 'nyitvatartáshoz kötött'],
+    kerdes: 'Milyen a szoptatóhely?', pelda: 'pl. Babaszoba a könyvtár első emeletén', hsz: 'Milyen ez a szoptatóhely?'}
 };
-const TIPUS = {pont: 'Pont', szakasz: 'Útszakasz', jatszoter: 'Játszótér', pelenkazo: 'Pelenkázó'};
+const TIPUS = {pont: 'Pont', szakasz: 'Útszakasz', jatszoter: 'Játszótér', pelenkazo: 'Pelenkázó', szoptato: 'Szoptatóhely'};
 const stNev = (tipus, s) => (HELYEK[tipus]?.st || ST)[s];
 
 let user = null, profil = null, sel = null, view = 'list', draft = null, recovery = false, nagyLista = false;
-const flt = {g: true, y: true, r: true, jatszoter: true, pelenkazo: true};
+const flt = {g: true, y: true, r: true, jatszoter: true, pelenkazo: true, szoptato: true};
 const latszik = it => HELYEK[it.tipus] ? flt[it.tipus] : flt[it.allapot];
 const items = new Map(), layers = new Map();
 const $ = id => document.getElementById(id);
@@ -65,7 +67,9 @@ const draftLayer = L.layerGroup().addTo(map);
 // a játszótér tűjében hinta, a többiben fehér pont
 const HINTA = '<path d="M-8.5 -16 L-5.5 -33 H5.5 L8.5 -16" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M-2.5 -33 V-23.5 M2.5 -33 V-23.5" stroke="#fff" stroke-width="1.4"/><rect x="-4.5" y="-24.5" width="9" height="2.6" rx="1.2" fill="#fff"/>';
 const CUMI = '<rect x="-2.6" y="-37" width="5.2" height="4" rx="2.4" fill="#fff"/><rect x="-5" y="-33.4" width="10" height="3" rx="1" fill="#fff"/><rect x="-5.6" y="-29.6" width="11.2" height="14" rx="3.4" fill="#fff"/><path d="M-5.6 -24.5 H-1.5 M-5.6 -20.5 H-1.5" stroke="var(--pinc)" stroke-width="1.3"/>';
-const IKON = {jatszoter: HINTA, pelenkazo: CUMI};
+// tejcsepp szívvel (szoptatóhely)
+const CSEPP = '<path d="M0 -37 C-3 -32 -7.5 -27.5 -7.5 -22.5 A7.5 7.5 0 0 0 7.5 -22.5 C7.5 -27.5 3 -32 0 -37Z" fill="#fff"/><path d="M0 -18.6 C-4.2 -21.2 -4.4 -24.6 -2.1 -25.4 C-1 -25.8 -0.2 -25.1 0 -24.3 C0.2 -25.1 1 -25.8 2.1 -25.4 C4.4 -24.6 4.2 -21.2 0 -18.6Z" fill="var(--pinc)"/>';
+const IKON = {jatszoter: HINTA, pelenkazo: CUMI, szoptato: CSEPP};
 const pinIcon = (st, on, fajta) => L.divIcon({
   className: 'pin' + (on ? ' on' : ''),
   iconSize: IKON[fajta] ? [34, 44] : [30, 40], iconAnchor: IKON[fajta] ? [17, 44] : [15, 40],
@@ -382,7 +386,7 @@ $('ujBtn').addEventListener('click', startNew);
 function renderNew() {
   const h = HELYEK[draft.t];
   panel.innerHTML = `<button type="button" class="back" data-act="cancel">‹ Mégse</button><h2>Új jelölés</h2>
-  <div class="seg seg4">${Object.entries(TIPUS).map(([k, v]) => `<button type="button" data-act="nt" data-t="${k}" aria-pressed="${draft.t === k}">${v}</button>`).join('')}</div>
+  <div class="seg segt">${Object.entries(TIPUS).map(([k, v]) => `<button type="button" data-act="nt" data-t="${k}" aria-pressed="${draft.t === k}">${v}</button>`).join('')}</div>
   <p class="loc" id="loc"></p>
   <label class="f" for="nname">Megnevezés</label><input type="text" id="nname" maxlength="80" value="${esc(draft.name)}" placeholder="${h ? h.pelda : 'pl. Rámpa a könyvtár bejáratánál'}">
   <span class="f">${h ? h.kerdes : 'Milyen babakocsival?'}</span>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gördülő – babakocsis térkép</title>
-<meta name="description" content="Közösségi térkép babakocsis szülőknek: babakocsival járható utak, játszóterek és pelenkázók.">
+<meta name="description" content="Közösségi térkép babakocsis szülőknek: babakocsival járható utak, játszóterek, pelenkázók és szoptatóhelyek.">
 <meta name="theme-color" content="#1d2bd8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="ikon.svg" type="image/svg+xml">
@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="stilus.css?v=7">
+<link rel="stylesheet" href="stilus.css?v=8">
 </head>
 <body>
 <div class="app">
@@ -30,13 +30,13 @@
     <div id="map" aria-label="Térkép"></div>
     <div class="hint" id="hint"></div>
     <button class="hol" id="holBtn" type="button" aria-label="Hol vagyok?" title="Hol vagyok?"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg></button>
-    <div class="legend"><span><i style="background:var(--g)"></i>Könnyen járható</span><span><i style="background:var(--y)"></i>Nehézkes</span><span><i style="background:var(--r)"></i>Nem járható</span><span><b class="jt"></b>Játszótér, pelenkázó</span></div>
+    <div class="legend"><span><i style="background:var(--g)"></i>Könnyen járható</span><span><i style="background:var(--y)"></i>Nehézkes</span><span><i style="background:var(--r)"></i>Nem járható</span><span><b class="jt"></b>Játszótér, pelenkázó, szoptatóhely</span></div>
   </div>
   <aside id="panel" aria-live="polite"><p class="sub">Betöltés…</p></aside>
 </main>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
