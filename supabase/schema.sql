@@ -26,7 +26,7 @@ create trigger on_auth_user_created after insert on auth.users
 create table if not exists public.jelolesek (
   id uuid primary key default gen_random_uuid(),
   szerzo uuid not null default auth.uid() references public.profiles(id) on delete cascade,
-  tipus text not null check (tipus in ('pont','szakasz')),
+  tipus text not null check (tipus in ('pont','szakasz','jatszoter')),  -- jatszoter = pont-jelölés játszótérről
   -- GeoJSON geometria: Point vagy LineString, [hosszúság, szélesség] sorrendben
   geom jsonb not null,
   -- befoglaló téglalap a gyors térképes lekérdezéshez
@@ -49,7 +49,7 @@ declare k jsonb; lats double precision[]; lngs double precision[];
 begin
   if new.geom->>'type' = 'Point' then
     k := jsonb_build_array(new.geom->'coordinates');
-    if new.tipus <> 'pont' then raise exception 'pont típushoz Point kell'; end if;
+    if new.tipus not in ('pont','jatszoter') then raise exception 'pont és játszótér típushoz Point kell'; end if;
   elsif new.geom->>'type' = 'LineString' then
     k := new.geom->'coordinates';
     if new.tipus <> 'szakasz' or jsonb_array_length(k) < 2 or jsonb_array_length(k) > 200 then
@@ -67,6 +67,10 @@ end $$;
 drop trigger if exists jelolesek_bbox_trg on public.jelolesek;
 create trigger jelolesek_bbox_trg before insert or update on public.jelolesek
   for each row execute function public.jeloles_bbox();
+
+-- régebbi adatbázis frissítése (a játszótér típus 2026-12-03-án került be)
+alter table public.jelolesek drop constraint if exists jelolesek_tipus_check;
+alter table public.jelolesek add constraint jelolesek_tipus_check check (tipus in ('pont','szakasz','jatszoter'));
 
 -- ===== Értékelések (1–5 csillag, felhasználónként egy) =====
 create table if not exists public.ertekelesek (

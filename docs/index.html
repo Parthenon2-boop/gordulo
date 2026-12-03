@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="stilus.css?v=5">
+<link rel="stylesheet" href="stilus.css?v=6">
 </head>
 <body>
 <div class="app">
@@ -30,13 +30,13 @@
     <div id="map" aria-label="Térkép"></div>
     <div class="hint" id="hint"></div>
     <button class="hol" id="holBtn" type="button" aria-label="Hol vagyok?" title="Hol vagyok?"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg></button>
-    <div class="legend"><span><i style="background:var(--g)"></i>Könnyen járható</span><span><i style="background:var(--y)"></i>Nehézkes</span><span><i style="background:var(--r)"></i>Nem járható</span></div>
+    <div class="legend"><span><i style="background:var(--g)"></i>Könnyen járható</span><span><i style="background:var(--y)"></i>Nehézkes</span><span><i style="background:var(--r)"></i>Nem járható</span><span><b class="jt"></b>Játszótér</span></div>
   </div>
   <aside id="panel" aria-live="polite"><p class="sub">Betöltés…</p></aside>
 </main>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
