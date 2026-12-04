@@ -301,10 +301,10 @@ $('fiokBtn').addEventListener('click', () => { view = 'auth'; render(); });
 
 /* ---------- avatarkészítő ---------- */
 let avDraft = null;
-const AV_SOR = [['Háttér', 0], ['Bőrszín', 1], ['Frizura', 2], ['Hajszín', 3], ['Kiegészítő', 4], ['Arckifejezés', 5]];
+const AV_SOR = [['Háttér', 0], ['Bőrszín', 1], ['Frizura', 2], ['Hajszín', 3], ['Kiegészítő', 4], ['Arckifejezés', 5], ['Szakáll', 6], ['Póló', 7]];
 function avRajz(uzenet = '') {
   const d = $('avSzerk'); if (!d) return;
-  const most = avKod(avDraft);
+  const most = avKod(avDraft) || avKod(avDraft = avVeletlen());
   d.innerHTML = `<h3>${t('Avatarod')}</h3>
   <div class="avfo">${avatarSvg(avDraft, 104)}<div><p class="small">${t('Ez látszik a neved mellett a hozzászólásoknál, és a térképen is választhatod jelnek navigáláskor.')}</p>
     <div class="row"><button type="button" class="btn" data-act="avVel">🎲 ${t('Véletlen')}</button><button type="button" class="btn pri" data-act="avMent">${t('Avatar mentése')}</button></div>

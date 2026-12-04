@@ -149,6 +149,8 @@ const FORD = {
 'Hajszín': ['Hair colour', 'Haarfarbe', 'Couleur des cheveux', '发色'],
 'Kiegészítő': ['Accessory', 'Accessoire', 'Accessoire', '配饰'],
 'Arckifejezés': ['Expression', 'Gesichtsausdruck', 'Expression', '表情'],
+  'Szakáll': ['Beard', 'Bart', 'Barbe', '胡子'],
+  'Póló': ['T-shirt', 'T-Shirt', 'T-shirt', 'T恤'],
 'Jel a térképen': ['Map symbol', 'Kartensymbol', 'Symbole sur la carte', '地图标志'],
 'Az avatarom': ['My avatar', 'Mein Avatar', 'Mon avatar', '我的头像'],
 'Nyíl': ['Arrow', 'Pfeil', 'Flèche', '箭头'],

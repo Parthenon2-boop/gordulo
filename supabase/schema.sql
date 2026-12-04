@@ -203,3 +203,7 @@ create policy fotok_torol on storage.objects for delete to authenticated
 -- 2026-12-04: avatar (6 jegyű kód: háttér, bőrszín, haj, hajszín, kiegészítő, száj; lásd docs/avatar.js)
 alter table public.profiles add column if not exists avatar text check (avatar is null or avatar ~ '^[0-9a-z]{6}$');
 grant update (avatar) on public.profiles to authenticated;
+
+-- 2026-12-05: bővített avatar, 8 jegyű kód (+ szakáll, póló); a régi 6 jegyű kódok is érvényesek
+alter table public.profiles drop constraint if exists profiles_avatar_check;
+alter table public.profiles add constraint profiles_avatar_check check (avatar is null or avatar ~ '^[0-9a-z]{6}([0-9a-z]{2})?$');
