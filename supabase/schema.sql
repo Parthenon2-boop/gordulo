@@ -199,3 +199,7 @@ create policy fotok_feltolt on storage.objects for insert to authenticated
   with check (bucket_id = 'fotok' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy fotok_torol on storage.objects for delete to authenticated
   using (bucket_id = 'fotok' and ((storage.foldername(name))[1] = auth.uid()::text or public.moderator_e()));
+
+-- 2026-12-04: avatar (6 jegyű kód: háttér, bőrszín, haj, hajszín, kiegészítő, száj; lásd docs/avatar.js)
+alter table public.profiles add column if not exists avatar text check (avatar is null or avatar ~ '^[0-9a-z]{6}$');
+grant update (avatar) on public.profiles to authenticated;

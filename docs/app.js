@@ -204,7 +204,12 @@ $('kereso').addEventListener('submit', async e => {
 });
 let holKor = null;
 $('holBtn').addEventListener('click', () => map.locate({setView: true, maxZoom: 17}));
-map.on('locationfound', e => { if (holKor) map.removeLayer(holKor); holKor = L.circle(e.latlng, {radius: Math.min(e.accuracy, 200), color: '#1d2bd8', weight: 2, fillOpacity: .12}).addTo(map); });
+let holJel = null;
+map.on('locationfound', e => {
+  if (holKor) map.removeLayer(holKor); if (holJel) map.removeLayer(holJel);
+  holKor = L.circle(e.latlng, {radius: Math.min(e.accuracy, 200), color: '#1d2bd8', weight: 2, fillOpacity: .12, interactive: false}).addTo(map);
+  holJel = L.marker(e.latlng, {icon: jelIkon(jelNev, profil?.avatar, e.heading), interactive: false, zIndexOffset: 1500}).addTo(map);
+});
 map.on('locationerror', () => { $('hint').textContent = t('A helymeghatározás nem engedélyezett.'); $('hint').classList.add('on'); setTimeout(() => { if (view !== 'new') $('hint').classList.remove('on'); }, 3000); });
 
 /* ---------- belépés ---------- */
@@ -216,7 +221,9 @@ async function loadProfil() {
   profil = null;
   nyelvFiokba();
   if (user) { const {data} = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle(); profil = data; }
-  $('fiokBtn').textContent = user ? (profil?.nev || t('Fiókom')) : t('Belépés');
+  const fb = $('fiokBtn');
+  fb.classList.toggle('av', !!(user && avKod(profil?.avatar)));
+  fb.innerHTML = (user && avKod(profil?.avatar) ? avatarSvg(profil.avatar, 30) : '') + `<span>${esc(user ? (profil?.nev || t('Fiókom')) : t('Belépés'))}</span>`;
 }
 sb.auth.onAuthStateChange((ev, session) => {
   const was = user?.id;
@@ -244,9 +251,12 @@ function renderAuth(mode = 'be', uzenet = '') {
     <p class="small">${t('Ez a név látszik a jelöléseid és hozzászólásaid mellett. Ne a teljes neved legyen, ha nem szeretnéd.')}</p>
     <p class="msg" id="aMsg"></p>
     <div class="row"><button class="btn pri" type="button" data-act="nevMent">${t('Név mentése')}</button><button class="btn" type="button" data-act="kilep">${t('Kilépés')}</button></div>
+    <div id="avSzerk"></div>
     ${nyelvValaszto()}
     ${profil?.moderator ? `<div class="box"><b>${t('Moderátor vagy.')}</b><div class="row"><button class="btn" type="button" data-act="mod">${t('Jelentések megnyitása')}</button></div></div>` : ''}
     <p class="small" style="margin-top:24px"><a href="adatvedelem.html">${t('Adatkezelési tájékoztató')}</a></p>`;
+    avDraft = avKod(profil?.avatar) ? profil.avatar : (avDraft || avVeletlen());
+    avRajz();
     return;
   }
   const reg = mode === 'reg', fel = mode === 'elf';
@@ -288,6 +298,22 @@ function renderAuth(mode = 'be', uzenet = '') {
   });
 }
 $('fiokBtn').addEventListener('click', () => { view = 'auth'; render(); });
+
+/* ---------- avatarkészítő ---------- */
+let avDraft = null;
+const AV_SOR = [['Háttér', 0], ['Bőrszín', 1], ['Frizura', 2], ['Hajszín', 3], ['Kiegészítő', 4], ['Arckifejezés', 5]];
+function avRajz(uzenet = '') {
+  const d = $('avSzerk'); if (!d) return;
+  const most = avKod(avDraft);
+  d.innerHTML = `<h3>${t('Avatarod')}</h3>
+  <div class="avfo">${avatarSvg(avDraft, 104)}<div><p class="small">${t('Ez látszik a neved mellett a hozzászólásoknál, és a térképen is választhatod jelnek navigáláskor.')}</p>
+    <div class="row"><button type="button" class="btn" data-act="avVel">🎲 ${t('Véletlen')}</button><button type="button" class="btn pri" data-act="avMent">${t('Avatar mentése')}</button></div>
+    <p class="msg" id="avMsg">${uzenet}</p></div></div>
+  ${AV_SOR.map(([cim, i]) => `<span class="f">${t(cim)}</span><div class="avsor">${Array.from({length: AV_DB[i]}, (_, v) => {
+      const p = most.slice(); p[i] = v;
+      return `<button type="button" class="avval" data-act="av" data-k="${i}" data-v="${v}" aria-pressed="${most[i] === v}" aria-label="${t(cim)} ${v + 1}">${avatarSvg(avSzoveg(p), 44)}</button>`;
+    }).join('')}</div>`).join('')}`;
+}
 
 /* ---------- lista ---------- */
 /* ---------- telefonra telepítés ---------- */
@@ -335,7 +361,7 @@ async function renderDetail() {
   <h2>${esc(it.nev)}</h2>
   <div class="row" style="margin:4px 0 10px"><button type="button" class="btn pri" data-act="utnyit">🧭 ${t('Vezess oda')}</button></div>
   ${it.foto_ut ? `<figure><img src="${esc(fotoUrl(it.foto_ut))}" alt="${t('Fotó:')} ${esc(it.nev)}" loading="lazy"></figure>` : ''}
-  <p class="small" style="margin-top:8px">${t('Jelölte:')} ${esc(it.szerzo_nev)}, ${mikor(it.letrehozva)}</p>
+  <p class="small jelolte" style="margin-top:8px"><span id="szerzoAv"></span>${t('Jelölte:')} ${esc(it.szerzo_nev)}, ${mikor(it.letrehozva)}</p>
   ${it.cimkek.length ? `<div class="chips">${it.cimkek.map(c => `<span class="chip">${esc(t(c))}</span>`).join('')}</div>` : ''}
   ${it.leiras ? `<p class="desc">${esc(it.leiras)}</p>` : ''}
   <div class="rate"><big>${it.ertekeles_db ? tizedes(String(it.atlag)) : '–'}</big><div><div class="stars">${starStr(it.atlag)}</div><div class="small">${t('{0} értékelés', it.ertekeles_db)}</div></div></div>
@@ -354,15 +380,16 @@ async function renderDetail() {
     ${mod && !sajat ? `<button type="button" class="btn" data-act="hide">${it.rejtett ? t('Megjelenítés') : t('Elrejtés')}</button>` : ''}
   </div><div id="repBox"></div>`;
   const [coms, mine] = await Promise.all([
-    sb.from('hozzaszolasok').select('id,szoveg,letrehozva,szerzo,rejtett,profiles(nev)').eq('jeloles', it.id).order('letrehozva'),
+    sb.from('hozzaszolasok').select('id,szoveg,letrehozva,szerzo,rejtett,profiles(nev,avatar)').eq('jeloles', it.id).order('letrehozva'),
     user ? Promise.all([
       sb.from('ertekelesek').select('csillag').eq('jeloles', it.id).eq('szerzo', user.id).maybeSingle(),
       sb.from('megerositesek').select('igy_van').eq('jeloles', it.id).eq('szerzo', user.id).maybeSingle()
     ]) : null
   ]);
   if (seq !== detSeq || view !== 'detail') return;
+  sb.from('profiles').select('avatar').eq('id', it.szerzo).maybeSingle().then(({data}) => { const s = $('szerzoAv'); if (s && seq === detSeq && data) s.innerHTML = avatarSvg(data.avatar, 24); });
   $('coms').innerHTML = coms.error ? `<p class="msg">${esc(hibaSzoveg(coms.error))}</p>`
-    : coms.data.length ? coms.data.map(c => `<div class="com"><b>${esc(c.profiles?.nev || t('Névtelen'))}</b><span>${mikor(c.letrehozva)}${c.rejtett ? ' · ' + t('elrejtve') : ''}</span><p>${esc(c.szoveg)}</p>
+    : coms.data.length ? coms.data.map(c => `<div class="com">${avatarSvg(c.profiles?.avatar, 28)}<b>${esc(c.profiles?.nev || t('Névtelen'))}</b><span>${mikor(c.letrehozva)}${c.rejtett ? ' · ' + t('elrejtve') : ''}</span><p>${esc(c.szoveg)}</p>
       ${user && (c.szerzo === user.id || mod) ? `<button type="button" class="link" data-act="comDel" data-id="${esc(c.id)}" style="padding:4px 0;min-height:32px">${t('Törlés')}</button>` : ''}
       ${user && c.szerzo !== user.id ? `<button type="button" class="link" data-act="comRep" data-id="${esc(c.id)}" style="padding:4px 0;min-height:32px;margin-left:12px">${t('Jelentés')}</button>` : ''}</div>`).join('')
     : `<p class="small">${t('Még nincs hozzászólás. Írd meg elsőként, milyen itt babakocsival.')}</p>`;
@@ -605,12 +632,28 @@ const KOZTER = {utca: ['utcára', 'utcán'], 'út': ['útra', 'úton'], 'tér': 
   'sétány': ['sétányra', 'sétányon'], sor: ['sorra', 'soron'], 'ösvény': ['ösvényre', 'ösvényen'], 'körút': ['körútra', 'körúton'], fasor: ['fasorra', 'fasoron'],
   park: ['parkba', 'parkban'], rakpart: ['rakpartra', 'rakparton'], 'híd': ['hídra', 'hídon'], 'dűlő': ['dűlőre', 'dűlőn'], 'lépcső': ['lépcsőre', 'lépcsőn']};
 const nevelo = s => /^[aáeéiíoóöőuúüű]/i.test(s) ? 'az' : 'a';
+// a Valhalla magaz („Forduljon”), az oldal tegez: igék és fordulatok tegező alakban
+const TEGEZ = [['Sétáljon', 'Indulj'], ['Forduljon', 'Fordulj'], ['Kanyarodjon', 'Kanyarodj'], ['Tartson', 'Tarts'], ['Haladjon', 'Haladj'],
+  ['Menjen', 'Menj'], ['maradjon', 'maradj'], ['betérjen', 'betérj'], ['térhessen', 'térhess'], ['Térjen', 'Térj'], ['térjen', 'térj'],
+  ['Folytassa', 'Folytasd'], ['Kövesse', 'Kövesd'], ['Lépjen', 'Lépj'], ['Keljen', 'Kelj'], ['Szálljon', 'Szállj'], ['Vegye', 'Vedd'],
+  ['Használja', 'Használd'], ['Hajtson', 'Hajts'], ['Az Ön úti célja', 'A cél'], ['Az úti célja', 'A cél'], ['úti célja', 'a cél']];
+// a névtelen OSM-utak angol nevei
+const UTNEV = {'the crosswalk': 'a zebra', 'the sidewalk': 'a járda', 'the walkway': 'a gyalogút', 'the footway': 'a gyalogút', 'the cycleway': 'a kerékpárút', 'the steps': 'a lépcső', 'the path': 'az ösvény'};
+function tegez(s) {
+  for (const [a, b] of TEGEZ) s = s.replace(new RegExp('(^|[^\\p{L}])' + a + '(?![\\p{L}])', 'gu'), '$1' + b);
+  return s.replace(/\. aztán (\p{L})/gu, (m, c) => ', aztán ' + c.toLowerCase());
+}
 function magyarit(t) {
-  return String(t || '').replace(/a\(z\) (.+?) utc(ára|án)/g, (m, nev, rag) => {
+  t = String(t || '').replace(/a\(z\) (the [a-z ]+?) utc(ára|án)/g, (m, nev, rag) => {
+    const hu = UTNEV[nev]; if (!hu) return m;
+    if (hu === 'a zebra') return rag === 'ára' ? 'a zebrára, és kelj át rajta' : 'a zebrán';
+    return hu + (rag === 'ára' ? 'ra' : 'n');
+  });
+  return tegez(t.replace(/a\(z\) (.+?) utc(ára|án)/g, (m, nev, rag) => {
     const i = rag === 'ára' ? 0 : 1, sz = nev.split(' '), utolso = sz[sz.length - 1].toLowerCase();
     if (KOZTER[utolso]) { sz[sz.length - 1] = KOZTER[utolso][i]; return nevelo(nev.replace(/^a /, '')) + ' ' + sz.join(' ').replace(/^a /, ''); }
     return nevelo(nev) + ' ' + nev + ' ' + (i ? 'utcán' : 'utcára');
-  }).replace(/a\(z\) /g, '');
+  }).replace(/a\(z\) /g, ''));
 }
 const tavSzoveg = km => km < 1 ? Math.round(km * 1000 / 10) * 10 + ' m' : tizedes(km.toFixed(1)) + ' km';
 const idoSzoveg = p => p < 60 ? t('{0} perc', p) : t('{0} óra', Math.floor(p / 60)) + (p % 60 ? ' ' + t('{0} perc', p % 60) : '');
@@ -657,11 +700,11 @@ map.on('click', e => {
 
 /* ---------- navigáció (mint egy GPS): követés, következő forduló, hang, újratervezés, óra ---------- */
 const NYELV = {
-  hu: {nev: 'Magyar', vh: 'hu-HU', tts: 'hu-HU', erk: 'Megérkeztél.', ujra: 'Letértél az útról, újratervezem.', indul: 'Indulás.', m: 'méter', km: 'kilométer', mulva: (t) => t + ' múlva'},
-  en: {nev: 'English', vh: 'en-US', tts: 'en-US', erk: 'You have arrived.', ujra: 'Off route, recalculating.', indul: 'Starting.', m: 'meters', km: 'kilometers', mulva: (t) => 'In ' + t},
-  de: {nev: 'Deutsch', vh: 'de-DE', tts: 'de-DE', erk: 'Sie haben Ihr Ziel erreicht.', ujra: 'Route wird neu berechnet.', indul: 'Los geht’s.', m: 'Metern', km: 'Kilometern', mulva: (t) => 'In ' + t},
-  fr: {nev: 'Français', vh: 'fr-FR', tts: 'fr-FR', erk: 'Vous êtes arrivé.', ujra: 'Nouvel itinéraire en cours de calcul.', indul: 'C’est parti.', m: 'mètres', km: 'kilomètres', mulva: (t) => 'Dans ' + t},
-  zh: {nev: '中文', vh: 'zh-CN', tts: 'zh-CN', erk: '您已到达目的地。', ujra: '已偏离路线，正在重新规划。', indul: '开始导航。', m: '米', km: '公里', mulva: (t) => t + '后'}
+  hu: {nev: 'Magyar', vh: 'hu-HU', tts: 'hu-HU', erk: 'Megérkeztél.', ujra: 'Letértél az útról, újratervezem.', indul: 'Indulás.', m: 'méter', km: 'kilométer', mulva: (t, s) => t + ' múlva ' + kis(s)},
+  en: {nev: 'English', vh: 'en-US', tts: 'en-US', erk: 'You have arrived.', ujra: 'Off route, recalculating.', indul: 'Starting.', m: 'meters', km: 'kilometers', mulva: (t, s) => 'In ' + t + ', ' + kis(s)},
+  de: {nev: 'Deutsch', vh: 'de-DE', tts: 'de-DE', erk: 'Sie haben Ihr Ziel erreicht.', ujra: 'Route wird neu berechnet.', indul: 'Los geht’s.', m: 'Metern', km: 'Kilometern', mulva: (t, s) => 'In ' + t + ' ' + kis(s)},
+  fr: {nev: 'Français', vh: 'fr-FR', tts: 'fr-FR', erk: 'Vous êtes arrivé.', ujra: 'Nouvel itinéraire en cours de calcul.', indul: 'C’est parti.', m: 'mètres', km: 'kilomètres', mulva: (t, s) => 'Dans ' + t + ', ' + kis(s)},
+  zh: {nev: '中文', vh: 'zh-CN', tts: 'zh-CN', erk: '您已到达目的地。', ujra: '已偏离路线，正在重新规划。', indul: '开始导航。', m: '米', km: '公里', mulva: (t, s) => t + '后，' + s}
 };
 // a Valhalla fordulótípusai → nyíl
 const NYIL = {1: '↑', 2: '↑', 3: '↑', 4: '🏁', 5: '🏁', 6: '🏁', 7: '↑', 8: '↑', 9: '↗', 10: '→', 11: '↘', 12: '↷', 13: '↶', 14: '↙', 15: '←', 16: '↖',
@@ -679,15 +722,37 @@ function navTav(m) { // kerekítve, a beszédhez és a kijelzéshez
   return Math.max(r, Math.round(m / r) * r) + ' ' + (nyelv === 'zh' ? N.m : 'm');
 }
 const navIdo = idoSzoveg;
+const kis = s => { s = String(s || ''); return nyelv === 'de' || nyelv === 'zh' ? s : s.charAt(0).toLowerCase() + s.slice(1); };
+// kimondva: „300 méter”, „1,2 kilométer” (a kiírt „m” helyett, amit a gép „em”-nek olvasna)
+function navTavSzo(m) {
+  const N = NYELV[nyelv], hezag = nyelv === 'zh' ? '' : ' ';
+  if (m >= 1000) return tizedes(Math.round(m / 100) / 10) + hezag + N.km;
+  const r = m > 300 ? 50 : m > 100 ? 20 : 10;
+  return Math.max(r, Math.round(m / r) * r) + hezag + N.m;
+}
+// a legtermészetesebb hang: a neurális / „Natural” / Google / Siri hangokat előnyben részesítjük
+let hangok = {};
+function legjobbHang() {
+  if (hangok[nyelv] !== undefined) return hangok[nyelv];
+  const l = NYELV[nyelv].tts.slice(0, 2);
+  const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.replace('_', '-').toLowerCase().startsWith(l));
+  const pont = v => (/natural|neural|online|premium|enhanced|wavenet|studio|siri/i.test(v.name) ? 10 : 0) + (/google/i.test(v.name) ? 6 : 0)
+    + (v.localService ? 0 : 2) + (v.lang.replace('_', '-') === NYELV[nyelv].tts ? 1 : 0) - (/compact|espeak/i.test(v.name) ? 8 : 0);
+  const v = vs.sort((a, b) => pont(b) - pont(a))[0] || null;
+  if (vs.length) hangok[nyelv] = v;
+  return v;
+}
+if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', () => { hangok = {}; });
 function beszel(sz) {
   if (!nav || !nav.hang || !('speechSynthesis' in window) || !sz) return;
   try {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(sz);
+    const u = new SpeechSynthesisUtterance(sz.replace(/\s+/g, ' ').trim());
     u.lang = NYELV[nyelv].tts;
-    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.replace('_', '-').toLowerCase().startsWith(NYELV[nyelv].tts.slice(0, 2)));
-    if (v) u.voice = v;
-    u.rate = 1;
+    const v = legjobbHang();
+    if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = /natural|neural|online|siri|google/i.test(v?.name || '') ? 1 : 0.95;   // a gépiesebb hangok lassabban érthetőbbek
+    u.pitch = 1;
     speechSynthesis.speak(u);
   } catch (e) {}
 }
@@ -726,6 +791,7 @@ async function navIndit() {
   nav = {hang: true, ora: false, kovet: true, watch: null, zar: null, marker: null, ujraT: 0, uzenet: '', elsoUjra: ut.startNev !== 'a helyedről'};
   try { nav.hang = localStorage.getItem('gordulo-hang') !== '0'; nav.ora = localStorage.getItem('gordulo-ora') === '1'; } catch (e) {}
   navElokeszit(ut.ered);
+  if (holJel) { map.removeLayer(holJel); holJel = null; } if (holKor) { map.removeLayer(holKor); holKor = null; }
   document.querySelector('main').classList.add('navigal');
   navSav.hidden = false;
   try { nav.zar = await navigator.wakeLock?.request('screen'); } catch (e) {}   // ne aludjon el a képernyő
@@ -755,8 +821,8 @@ async function navHely(pos) {
   nav.uzenet = '';
   // a saját hely: kék pötty, irányjelzővel, ha van
   const fej = pos.coords.heading;
-  const ikon = L.divIcon({className: 'navpotty', iconSize: [28, 28], iconAnchor: [14, 14],
-    html: `<div style="transform:rotate(${fej == null || isNaN(fej) ? 0 : fej}deg)">${fej == null || isNaN(fej) ? '' : '<i></i>'}</div>`});
+  nav.fej = fej;
+  const ikon = jelIkon(jelNev, profil?.avatar, fej);
   if (!nav.marker) nav.marker = L.marker(p, {icon: ikon, interactive: false, zIndexOffset: 2000}).addTo(map);
   else { nav.marker.setLatLng(p); nav.marker.setIcon(ikon); }
   if (nav.kovet) map.setView(p, Math.max(map.getZoom(), 17), {animate: true});
@@ -779,8 +845,9 @@ async function navHely(pos) {
   // bemondás: messzebbről egyszer („300 m múlva…”), közelről még egyszer
   const kozel = ut.mod === 'auto' ? 80 : 25, tavol = ut.mod === 'auto' ? 500 : 120;
   const szo = utSzoveg(m);
-  if (mig <= kozel && nav.mondva[k] !== 2) { nav.mondva[k] = 2; beszel(m.verbal_pre_transition_instruction && nyelv === 'hu' ? magyarit(m.verbal_pre_transition_instruction) : szo); oraJelez((NYIL[m.type] || '↑') + ' ' + navTav(mig), szo); if (navigator.vibrate) navigator.vibrate([150, 80, 150]); }
-  else if (mig <= tavol && mig > kozel * 2 && !nav.mondva[k]) { nav.mondva[k] = 1; beszel(NYELV[nyelv].mulva(navTav(mig)) + ': ' + szo); oraJelez((NYIL[m.type] || '↑') + ' ' + navTav(mig), szo); }
+  const mond = s => s ? (nyelv === 'hu' ? magyarit(s) : s) : szo;
+  if (mig <= kozel && nav.mondva[k] !== 2) { nav.mondva[k] = 2; beszel(mond(m.verbal_pre_transition_instruction)); oraJelez((NYIL[m.type] || '↑') + ' ' + navTav(mig), szo); if (navigator.vibrate) navigator.vibrate([150, 80, 150]); }
+  else if (mig <= tavol && mig > kozel * 2 && !nav.mondva[k]) { nav.mondva[k] = 1; beszel(NYELV[nyelv].mulva(navTavSzo(mig), mond(m.verbal_transition_alert_instruction))); oraJelez((NYIL[m.type] || '↑') + ' ' + navTav(mig), szo); }
   navRajz({m, mig, hatra, ido: Math.round(nav.ido * hatra / nav.hossz / 60)});
 }
 async function navUjratervez(p, csendes = false) {
@@ -793,15 +860,17 @@ async function navUjratervez(p, csendes = false) {
 }
 function navRajz(a) {
   if (!nav) return;
-  if (a) nav.utolso = a;
+  if (a) nav.utolso = a; else a = nav.utolso || null;   // gombnyomáskor a legutóbbi irány maradjon kint
   const N = NYELV[nyelv];
   let fo;
   if (a && a.kesz) fo = `<div class="navnyil">🏁</div><div class="navszov"><b>${esc(N.erk)}</b><span>${esc(ut.celNev)}</span></div>`;
   else if (a && a.m) fo = `<div class="navnyil">${NYIL[a.m.type] || '↑'}</div><div class="navszov"><b>${navTav(a.mig)}</b><span>${esc(utSzoveg(a.m))}</span></div>`;
   else fo = `<div class="navnyil">⌖</div><div class="navszov"><b>${esc(nav.uzenet || t('Helymeghatározás…'))}</b><span>${esc(ut.celNev)}</span></div>`;
+  const jelek = [...Object.keys(JELEK), ...(avKod(profil?.avatar) ? ['avatar'] : [])];
   navSav.innerHTML = `<div class="navfo">${fo}</div>
   ${nav.uzenet && a ? `<p class="navuz">${esc(nav.uzenet)}</p>` : ''}
-  <div class="navalso"><span>${a && a.hatra != null ? navIdo(Math.max(1, a.ido)) + ' · ' + navTav(a.hatra) : UTMOD[ut.mod].jel + ' ' + t(UTMOD[ut.mod].nev)}</span>
+  <div class="navalso">${nav.jelValaszt ? `<div class="navjelek" role="group" aria-label="${t('Jel a térképen')}">${jelek.map(j => `<button type="button" data-n="jelv" data-j="${j}" aria-pressed="${j === jelNev}" title="${t(j === 'avatar' ? 'Az avatarom' : JELEK[j].nev)}"><span>${jelKep(j, profil?.avatar)}</span><small>${t(j === 'avatar' ? 'Az avatarom' : JELEK[j].nev)}</small></button>`).join('')}</div>` : ''}<span>${a && a.hatra != null ? navIdo(Math.max(1, a.ido)) + ' · ' + navTav(a.hatra) : UTMOD[ut.mod].jel + ' ' + t(UTMOD[ut.mod].nev)}</span>
+    <button type="button" data-n="jel" class="navjelgomb" aria-pressed="${!!nav.jelValaszt}" title="${t('Jel a térképen')}"><span>${jelKep(jelNev, profil?.avatar)}</span></button>
     <button type="button" data-n="hang" aria-pressed="${nav.hang}" title="${t('Hang')}">${nav.hang ? '🔊' : '🔇'}</button>
     <select data-n="nyelv" aria-label="${t('Nyelv')}">${Object.entries(NYELV).map(([k, v]) => `<option value="${k}"${k === nyelv ? ' selected' : ''}>${v.nev}</option>`).join('')}</select>
     ${nav.kovet ? '' : `<button type="button" data-n="kovet" title="${t('Követés')}">⌖</button>`}
@@ -811,6 +880,13 @@ navSav.addEventListener('click', async e => {
   const b = e.target.closest('button[data-n]'); if (!b || !nav) return;
   const n = b.dataset.n;
   if (n === 'stop') navLeallit();
+  else if (n === 'jel') { nav.jelValaszt = !nav.jelValaszt; navRajz(null); }
+  else if (n === 'jelv') {
+    jelBeallit(b.dataset.j); nav.jelValaszt = false;
+    if (nav.marker) nav.marker.setIcon(jelIkon(jelNev, profil?.avatar, nav.fej));
+    if (holJel) holJel.setIcon(jelIkon(jelNev, profil?.avatar, null));
+    navRajz(null);
+  }
   else if (n === 'hang') { nav.hang = !nav.hang; try { localStorage.setItem('gordulo-hang', nav.hang ? '1' : '0'); } catch (x) {} if (!nav.hang) speechSynthesis.cancel(); navRajz(null); }
   else if (n === 'kovet') { nav.kovet = true; if (nav.marker) map.setView(nav.marker.getLatLng(), 18); navRajz(null); }
   else if (n === 'ora') {
@@ -1001,6 +1077,15 @@ panel.addEventListener('click', async e => {
     const {error} = await sb.from('profiles').update({nev}).eq('id', user.id);
     if (error) { $('aMsg').textContent = hibaSzoveg(error); return; }
     await loadProfil(); $('aMsg').innerHTML = `<span class="ok">${t('Elmentve.')}</span>`;
+  }
+  else if (act === 'av') { const p = avKod(avDraft); p[+b.dataset.k] = +b.dataset.v; avDraft = avSzoveg(p); avRajz(); }
+  else if (act === 'avVel') { avDraft = avVeletlen(); avRajz(); }
+  else if (act === 'avMent' && user) {
+    b.disabled = true;
+    const {error} = await sb.from('profiles').update({avatar: avDraft}).eq('id', user.id);
+    if (error) { avRajz(esc(hibaSzoveg(error))); return; }
+    await loadProfil(); avRajz(`<span class="ok">${t('Elmentve.')}</span>`);
+    if (nav) navRajz(null);
   }
   else if (act === 'mod') { view = 'mod'; render(); }
   else if (act === 'telefon') { view = 'telefon'; render(); panel.scrollTop = 0; }

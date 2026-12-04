@@ -171,7 +171,7 @@ main.navigal>aside,main.navigal .oldalgomb,main.navigal .legend{display:none}
 .navszov span{font-size:17px;opacity:.92}
 .navuz{margin:0;background:#fff3cd;color:#5b4300;border-radius:12px;padding:8px 12px;font-size:15px}
 .navalso{position:absolute;left:0;right:0;bottom:max(4px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.22)}
-.navalso span{flex:1;font-weight:800;font-size:17px;min-width:120px}
+.navalso>span{flex:1;font-weight:800;font-size:17px;min-width:120px}
 .navalso button,.navalso select{min-height:44px;min-width:44px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:18px;padding:0 10px}
 .navalso button[aria-pressed=true]{background:var(--soft);border-color:var(--acc)}
 .navalso select{font-size:15px}
@@ -200,3 +200,31 @@ main.navigal .leaflet-control-zoom,main.navigal #holBtn{display:none}
 .menupont.fiok::before{content:"👤"}.menupont.lista::before{content:"📋"}.menupont.telefon::before{content:"📱"}.menupont.adat::before{content:"🔒"}
 .menupont.uj{color:var(--acc)}.menupont.uj::before{content:"＋";font-weight:800}
 .menunyelv{padding:6px 12px}.menunyelv .utnyelv{margin:0;font-size:17px}
+/* avatarok */
+.avatar{flex:none;border-radius:50%;vertical-align:middle}
+.com>.avatar{float:left;margin:2px 10px 0 0}
+.jelolte{display:flex;align-items:center;gap:6px}
+.menupont.fiok.av::before{content:none}
+.menupont.fiok span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avfo{display:flex;gap:16px;align-items:center;margin:6px 0 4px}
+.avfo .small{margin:0 0 8px}
+.avsor{display:flex;flex-wrap:wrap;gap:4px}
+.avval{padding:2px;border:3px solid transparent;border-radius:50%;background:none;cursor:pointer;line-height:0}
+.avval:hover{background:var(--soft)}
+.avval[aria-pressed=true]{border-color:var(--acc)}
+/* a saját hely jele (6 választható + avatar) */
+.sajatjelw{background:none;border:0}
+.sajatjel{position:relative;width:62px;height:62px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+.sajatjel.nyil{padding:8px;box-sizing:border-box}
+.sajatjel svg{display:block}
+.sajatkep{position:absolute;inset:8px;border-radius:50%;background:#fff;border:3px solid #1d6bff;padding:3px;box-sizing:border-box;overflow:hidden}
+.sajatkep.av{padding:0}
+.sajatirany{position:absolute;inset:0}
+.sajatirany i{position:absolute;left:50%;top:-4px;margin-left:-7px;border:7px solid transparent;border-top:0;border-bottom:11px solid #1d6bff}
+.navjelek{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:4px;padding-bottom:6px;margin-bottom:2px;border-bottom:1px solid var(--line)}
+.navalso .navjelek button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:0;border:2px solid transparent;border-radius:14px;background:none;color:var(--ink);padding:6px 2px;font:inherit}
+.navalso .navjelek button[aria-pressed=true]{border-color:var(--acc);background:var(--soft)}
+.navjelek span{width:40px;height:40px;display:block}
+.navjelek small{font-size:12px;text-align:center;line-height:1.2}
+.navjelgomb span{width:30px;height:30px;display:block}
+.navalso .navjelgomb{padding:0 6px}
