@@ -22,9 +22,9 @@ import android.webkit.WebViewClient;
  * Kezeli a helymeghatározást (Hol vagyok? gomb) és a fotófeltöltést.
  */
 public class MainActivity extends Activity {
-    static final String START = "https://parthenon2-boop.github.io/gordulo/";
-    static final String HOST = "parthenon2-boop.github.io";
-    static final String UTVONAL = "/gordulo";
+    static final String START = "https://gordulunk.hu/";
+    static final String REGI_HOST = "parthenon2-boop.github.io";
+    static final String REGI_UTVONAL = "/gordulo";
     static final int KEP = 1, HELY = 2;
 
     private WebView web;
@@ -51,7 +51,10 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                if (HOST.equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith(UTVONAL)) return false;
+                String h = u.getHost() == null ? "" : u.getHost();
+                if (h.equals("gordulunk.hu") || h.equals("www.gordulunk.hu")) return false;
+                // a régi cím ide irányít át
+                if (h.equals(REGI_HOST) && u.getPath() != null && u.getPath().startsWith(REGI_UTVONAL)) return false;
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, u));
                 } catch (ActivityNotFoundException e) { /* nincs mivel megnyitni */ }

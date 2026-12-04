@@ -10,7 +10,7 @@ from pathlib import Path
 
 GYOKER = Path(__file__).resolve().parent.parent
 KI = GYOKER / "supabase" / "levelek"
-OLDAL = "https://parthenon2-boop.github.io/gordulo/"
+OLDAL = "https://gordulunk.hu/"
 KEK = "#1d2bd8"
 FONT = "'Nunito','Segoe UI',Helvetica,Arial,sans-serif"
 
