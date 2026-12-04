@@ -323,6 +323,7 @@ async function renderDetail() {
   panel.innerHTML = `<button type="button" class="back" data-act="back">‹ Vissza a listához</button>
   <div><span class="pill st-${it.allapot}">${stNev(it.tipus, it.allapot)}</span><span class="kind">${TIPUS[it.tipus]}</span>${it.rejtett ? '<span class="kind">· elrejtve</span>' : ''}</div>
   <h2>${esc(it.nev)}</h2>
+  <div class="row" style="margin:4px 0 10px"><button type="button" class="btn pri" data-act="utnyit">🧭 Vezess oda</button></div>
   ${it.foto_ut ? `<figure><img src="${esc(fotoUrl(it.foto_ut))}" alt="Fotó: ${esc(it.nev)}" loading="lazy"></figure>` : ''}
   <p class="small" style="margin-top:8px">Jelölte: ${esc(it.szerzo_nev)}, ${mikor(it.letrehozva)}</p>
   ${it.cimkek.length ? `<div class="chips">${it.cimkek.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
@@ -409,6 +410,182 @@ async function frissitUt() {
   catch (e) { if (seq !== utSeq || d !== draft) return; d.pts = d.wps.slice(); d.utHiba = 'Az útvonaltervező most nem érhető el, ezért egyenessel kötöttem össze a pontokat.'; }
   d.keres = false; upNew();
 }
+
+/* ---------- odavezetés egy helyhez (játszótér, pelenkázó, szoptatóhely, lift…) ---------- */
+// Valhalla útvonaltervező (FOSSGIS, OpenStreetMap-adatokból; kulcs nélkül, böngészőből hívható).
+// Babakocsival kerekesszékes gyalogos profillal tervez: kerüli a lépcsőt, a meredek és a rossz
+// burkolatú utat, és a felhasználók „Nem járható” jelöléseit is kikerüli.
+const VH_URL = 'https://valhalla1.openstreetmap.de/route';
+const UTMOD = {
+  baba: {nev: 'Babakocsival', jel: '👶', szin: '#1d2bd8'},
+  gyalog: {nev: 'Gyalog', jel: '🚶', szin: '#0b7a3e'},
+  bicikli: {nev: 'Biciklivel', jel: '🚲', szin: '#a3480e'},
+  auto: {nev: 'Autóval', jel: '🚗', szin: '#6b2fb3'}
+};
+const utLayer = L.layerGroup().addTo(map);
+let ut = null, utKerSeq = 0;
+try { var utModMentett = localStorage.getItem('gordulo-utmod'); } catch (e) {}
+
+function utPont(it) {
+  const c = it.tipus === 'szakasz' ? it.geom.coordinates[Math.floor(it.geom.coordinates.length / 2)] : it.geom.coordinates;
+  return [c[1], c[0]];
+}
+function startUt(it) {
+  ut = {celId: it.id, cel: utPont(it), celNev: it.nev, mod: UTMOD[utModMentett] ? utModMentett : 'baba',
+    start: ut?.start || null, startNev: ut?.startNev || '', valaszt: false, keres: false, hiba: '', ered: null};
+  view = 'ut'; render(); panel.scrollTop = 0;
+  if (ut.start) utTervez();
+}
+// Google-féle polyline, 6 tizedesjegy (Valhalla)
+function dekodol(s) {
+  const out = []; let i = 0, lat = 0, lng = 0;
+  while (i < s.length) {
+    for (const k of [0, 1]) {
+      let sh = 0, r = 0, b;
+      do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32);
+      const d = r & 1 ? ~(r >> 1) : r >> 1;
+      if (k === 0) lat += d; else lng += d;
+    }
+    out.push([lat / 1e6, lng / 1e6]);
+  }
+  return out;
+}
+const tavM = (a, b) => { const k = Math.cos(a[0] * Math.PI / 180); return Math.hypot(a[0] - b[0], (a[1] - b[1]) * k) * 111320; };
+// a felhasználók által „Nem járható”-nak jelölt pontok és szakaszok, a két végpont környékén
+function kerulendo(a, b) {
+  const s = [Math.min(a[0], b[0]) - .02, Math.min(a[1], b[1]) - .03, Math.max(a[0], b[0]) + .02, Math.max(a[1], b[1]) + .03];
+  const out = [];
+  for (const it of items.values()) {
+    if (it.allapot !== 'r' || HELYEK[it.tipus] || it.rejtett) continue;
+    const pts = it.tipus === 'szakasz' ? it.geom.coordinates.map(ll) : [ll(it.geom.coordinates)];
+    const k = Math.max(1, Math.ceil(pts.length / 6));
+    pts.forEach((p, i) => { if ((i % k === 0 || i === pts.length - 1) && p[0] > s[0] && p[0] < s[2] && p[1] > s[1] && p[1] < s[3]) out.push({lat: p[0], lon: p[1]}); });
+  }
+  // a cél és az indulás közvetlen közelét nem zárjuk ki, különben oda sem lehetne eljutni
+  return out.filter(p => tavM([p.lat, p.lon], a) > 40 && tavM([p.lat, p.lon], b) > 40).slice(0, 60);
+}
+function vhKeres(mod, a, b, kerul, kerekes = true) {
+  const c = {
+    baba: ['pedestrian', {pedestrian: Object.assign(kerekes ? {type: 'wheelchair'} : {}, {step_penalty: 1200, use_hills: 0.05, max_hiking_difficulty: 1, walking_speed: 4, alley_factor: 3, driveway_factor: 5, use_ferry: 0.3})}],
+    gyalog: ['pedestrian', {pedestrian: {max_hiking_difficulty: 2}}],
+    bicikli: ['bicycle', {bicycle: {bicycle_type: 'Hybrid', use_roads: 0.3}}],
+    auto: ['auto', {}]
+  }[mod];
+  const q = {locations: [{lat: a[0], lon: a[1]}, {lat: b[0], lon: b[1]}], costing: c[0], costing_options: c[1],
+    directions_options: {language: 'hu-HU', units: 'kilometers'}};
+  if (kerul.length) q.exclude_locations = kerul;
+  const ac = new AbortController(); setTimeout(() => ac.abort(), 20000);
+  return fetch(VH_URL + '?json=' + encodeURIComponent(JSON.stringify(q)), {signal: ac.signal}).then(async r => {
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.trip) { const e = new Error(j.error || 'nincs útvonal'); e.kod = j.error_code; throw e; }
+    return j.trip;
+  });
+}
+async function utTervez() {
+  if (!ut || !ut.start) return;
+  const u = ut, seq = ++utKerSeq;
+  u.keres = true; u.hiba = ''; u.ered = null; renderUt();
+  const kerul = u.mod === 'baba' ? kerulendo(u.start, u.cel) : [];
+  let trip = null, megj = '';
+  const probak = u.mod === 'baba'
+    ? [[kerul, true], [kerul, false], [[], false]]          // kerekesszékes profil → sima gyalogos, lépcsőkerüléssel → kizárások nélkül
+    : [[[], true]];
+  for (const [k, kerekes] of probak) {
+    try { trip = await vhKeres(u.mod, u.start, u.cel, k, kerekes); if (kerul.length && !k.length) megj = 'A „Nem járható” jelöléseket ezen az úton nem lehetett elkerülni.'; break; }
+    catch (e) { if (e.name === 'AbortError') break; }
+  }
+  if (seq !== utKerSeq || u !== ut) return;
+  u.keres = false;
+  if (!trip) { u.hiba = 'Nem találtam útvonalat, vagy az útvonaltervező most nem érhető el. Próbáld újra kicsit később.'; utLayer.clearLayers(); return renderUt(); }
+  const leg = trip.legs[0], pts = dekodol(leg.shape);
+  // útközbeni jelölések: nehézkes / nem járható szakaszok és pontok, liftek
+  const minta = pts.filter((p, i) => i % 3 === 0 || i === pts.length - 1), kozel = [];
+  for (const it of items.values()) {
+    if (it.rejtett || it.id === u.celId) continue;
+    const fontos = it.tipus === 'lift' || (!HELYEK[it.tipus] && it.allapot !== 'g');
+    if (!fontos) continue;
+    const ip = it.tipus === 'szakasz' ? it.geom.coordinates.map(ll) : [ll(it.geom.coordinates)];
+    if (ip.some(p => minta.some(q => tavM(p, q) < 30))) kozel.push(it);
+  }
+  u.ered = {pts, km: trip.summary.length, perc: Math.max(1, Math.round(trip.summary.time / 60)), lepesek: leg.maneuvers || [], megj, kozel,
+    kizart: u.mod === 'baba' ? kerul.length : 0};
+  utLayer.clearLayers();
+  const sz = UTMOD[u.mod].szin;
+  L.polyline(pts, {color: '#fff', weight: 10, opacity: .9, interactive: false}).addTo(utLayer);
+  L.polyline(pts, {color: sz, weight: 6, opacity: .95, interactive: false, dashArray: u.mod === 'baba' ? null : '1 9', lineCap: 'round'}).addTo(utLayer);
+  L.circleMarker(u.start, {radius: 8, color: '#fff', weight: 3, fillColor: sz, fillOpacity: 1}).bindTooltip('Indulás').addTo(utLayer);
+  // telefonon az alsó lap alatt is látsszon az útvonal
+  const telo = matchMedia('(max-width:760px)').matches;
+  map.fitBounds(L.latLngBounds(pts), {paddingTopLeft: [30, 30], paddingBottomRight: [30, telo ? Math.round(innerHeight * 0.36) + 20 : 30], maxZoom: 17});
+  renderUt(); panel.scrollTop = 0;
+}
+function utSajatHely() {
+  if (!navigator.geolocation) { ut.hiba = 'Ez a böngésző nem tud helyet meghatározni. Jelöld ki a térképen, honnan indulsz.'; return renderUt(); }
+  ut.keres = true; ut.hiba = ''; ut.valaszt = false; renderUt();
+  const u = ut;
+  navigator.geolocation.getCurrentPosition(p => {
+    if (u !== ut) return;
+    const h = [p.coords.latitude, p.coords.longitude];
+    if (!magyarE(h)) { u.keres = false; u.hiba = 'A helyed most nem Magyarországon van. Jelöld ki a térképen, honnan indulsz.'; return renderUt(); }
+    u.start = h; u.startNev = 'a helyedről'; utTervez();
+  }, () => {
+    if (u !== ut) return;
+    u.keres = false; u.hiba = 'A helymeghatározás nem engedélyezett. Jelöld ki a térképen, honnan indulsz.'; renderUt();
+  }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
+}
+// A Valhalla magyar mondatai: „a(z) Fullánk utca utcára” → „a Fullánk utcára”
+const KOZTER = {utca: ['utcára', 'utcán'], 'út': ['útra', 'úton'], 'tér': ['térre', 'téren'], 'köz': ['közre', 'közön'], 'lejtő': ['lejtőre', 'lejtőn'],
+  'sétány': ['sétányra', 'sétányon'], sor: ['sorra', 'soron'], 'ösvény': ['ösvényre', 'ösvényen'], 'körút': ['körútra', 'körúton'], fasor: ['fasorra', 'fasoron'],
+  park: ['parkba', 'parkban'], rakpart: ['rakpartra', 'rakparton'], 'híd': ['hídra', 'hídon'], 'dűlő': ['dűlőre', 'dűlőn'], 'lépcső': ['lépcsőre', 'lépcsőn']};
+const nevelo = s => /^[aáeéiíoóöőuúüű]/i.test(s) ? 'az' : 'a';
+function magyarit(t) {
+  return String(t || '').replace(/a\(z\) (.+?) utc(ára|án)/g, (m, nev, rag) => {
+    const i = rag === 'ára' ? 0 : 1, sz = nev.split(' '), utolso = sz[sz.length - 1].toLowerCase();
+    if (KOZTER[utolso]) { sz[sz.length - 1] = KOZTER[utolso][i]; return nevelo(nev.replace(/^a /, '')) + ' ' + sz.join(' ').replace(/^a /, ''); }
+    return nevelo(nev) + ' ' + nev + ' ' + (i ? 'utcán' : 'utcára');
+  }).replace(/a\(z\) /g, '');
+}
+const tavSzoveg = km => km < 1 ? Math.round(km * 1000 / 10) * 10 + ' m' : String(km.toFixed(1)).replace('.', ',') + ' km';
+const idoSzoveg = p => p < 60 ? p + ' perc' : Math.floor(p / 60) + ' óra' + (p % 60 ? ' ' + p % 60 + ' perc' : '');
+function renderUt() {
+  if (view !== 'ut' || !ut) return;
+  const u = ut, e = u.ered;
+  $('hint').textContent = 'Koppints oda a térképen, ahonnan indulsz';
+  $('hint').classList.toggle('on', u.valaszt);
+  $('map').classList.toggle('add', u.valaszt);
+  panel.classList.toggle('utkicsi', u.valaszt || !!e);
+  panel.innerHTML = `<button type="button" class="back" data-act="utVissza">‹ Vissza: ${esc(u.celNev)}</button>
+  <h2>Odavezetés</h2><p class="sub">Cél: <b>${esc(u.celNev)}</b></p>
+  ${e ? `<div class="utossz"><big>${idoSzoveg(e.perc)}</big><span>${tavSzoveg(e.km)} · ${UTMOD[u.mod].nev.toLowerCase()}, ${esc(u.startNev)}</span></div>` : ''}
+  <h3>Mivel vagy?</h3>
+  <div class="seg utmod">${Object.entries(UTMOD).map(([k, m]) => `<button type="button" data-act="utMod" data-m="${k}" aria-pressed="${u.mod === k}"><span aria-hidden="true">${m.jel}</span> ${m.nev}</button>`).join('')}</div>
+  ${u.mod === 'baba' ? '<p class="small" style="margin-top:6px">Babakocsival olyan utat keresek, ahol nincs lépcső, nem túl meredek, jó a burkolat, és kikerülöm, amit mások „Nem járható”-nak jelöltek.</p>' : ''}
+  <h3>Honnan indulsz?</h3>
+  <div class="row"><button type="button" class="btn${u.start && u.startNev === 'a helyedről' ? ' pri' : ''}" data-act="utHol">📍 A helyemről</button>
+  <button type="button" class="btn${u.valaszt || (u.start && u.startNev !== 'a helyedről') ? ' pri' : ''}" data-act="utKijel">Kijelölöm a térképen</button></div>
+  ${u.valaszt ? '<p class="small">Koppints a térképen az indulás helyére.</p>' : ''}
+  ${u.keres ? '<p class="box">Útvonal keresése…</p>' : ''}
+  ${u.hiba ? `<p class="msg">${esc(u.hiba)}</p>` : ''}
+  ${e ? `${e.kizart ? `<p class="small">${e.kizart} „Nem járható” jelölt pontot kerültem ki.</p>` : ''}
+    ${e.megj ? `<p class="msg">${esc(e.megj)}</p>` : ''}
+    ${e.kozel.length ? `<h3>Útközben figyelj</h3><ul class="list">${e.kozel.map(it => `<li><button type="button" class="st-${it.allapot}" data-act="open" data-id="${esc(it.id)}"><i class="dot${HELYEK[it.tipus] ? ' jt' : ''}"></i><b>${esc(it.nev)}</b><span></span><small>${TIPUS[it.tipus]} · ${stNev(it.tipus, it.allapot)}</small></button></li>`).join('')}</ul>` : ''}
+    <h3>Merre menj?</h3><ol class="utlepes">${e.lepesek.map(m => `<li>${esc(magyarit(m.instruction))}${m.length ? ` <span class="small">(${tavSzoveg(m.length)})</span>` : ''}</li>`).join('')}</ol>
+    <p class="small">Az útvonal az OpenStreetMap adataiból készül; a helyszínen mindig nézd meg, valóban járható-e. Ha nem, jelöld be, hogy más is tudjon róla.</p>
+    <div class="row"><button type="button" class="btn" data-act="utTorol">Útvonal törlése</button></div>` : ''}`;
+}
+function utZar(vissza) {
+  utKerSeq++;
+  if (ut) ut.valaszt = false;
+  $('map').classList.remove('add');
+  if (vissza && ut && items.get(ut.celId)) { sel = ut.celId; view = 'detail'; } else view = sel ? 'detail' : 'list';
+  render();
+}
+map.on('click', e => {
+  if (view !== 'ut' || !ut || !ut.valaszt) return;
+  const p = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
+  if (!magyarE(p)) { ut.hiba = 'Csak Magyarországon belül tudok útvonalat tervezni.'; return renderUt(); }
+  ut.valaszt = false; ut.start = p; ut.startNev = 'a térképről'; utTervez();
+});
 
 /* ---------- új jelölés ---------- */
 const ujDraft = () => ({t: 'pont', pts: [], wps: [], koveti: true, keres: false, utHiba: '', st: 'g', name: '', tags: [], note: '', blob: null, prev: ''});
@@ -578,6 +755,12 @@ panel.addEventListener('click', async e => {
     if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Biztosan törlöd? Kattints újra.'; return; }
     await sb.from('hozzaszolasok').delete().eq('id', b.dataset.id); await refreshItem(sel); renderDetail();
   }
+  else if (act === 'utnyit' && it) startUt(it);
+  else if (act === 'utMod' && ut) { ut.mod = b.dataset.m; try { localStorage.setItem('gordulo-utmod', ut.mod); } catch (e) {} utModMentett = ut.mod; if (ut.start) utTervez(); else renderUt(); }
+  else if (act === 'utHol' && ut) utSajatHely();
+  else if (act === 'utKijel' && ut) { ut.valaszt = true; ut.hiba = ''; render(); }
+  else if (act === 'utTorol') { utLayer.clearLayers(); if (ut) { ut.ered = null; ut.start = null; ut.startNev = ''; } render(); }
+  else if (act === 'utVissza') utZar(true);
   else if (act === 'report' && it) repForm('j', it.id);
   else if (act === 'comRep') repForm('h', b.dataset.id);
   else if (act === 'repSend') {
@@ -630,7 +813,10 @@ function render() {
   $('ujBtn').disabled = adding;
   if (!adding) draftLayer.clearLayers();
   // telefonon: lista = kis doboz a térkép szélén; minden más (és a kinagyított lista) = nagy lap
+  // útvonalnál a térkép látsszon: kijelöléskor és a kész útvonalnál a panel kicsi marad
+  const utKicsi = view === 'ut' && ut && (ut.valaszt || ut.ered);
   panel.classList.toggle('nagy', view !== 'list' || nagyLista);
+  panel.classList.toggle('utkicsi', !!utKicsi);
   panel.classList.toggle('uj', adding);
   // oldalra csukás: csak a lista csukható be; ha valami megnyílik (részletek, új jelölés), a panel előjön
   const rejt = csukva && view === 'list' && !nagyLista;
@@ -649,6 +835,7 @@ function render() {
   else if (view === 'auth') renderAuth();
   else if (view === 'mod') renderMod();
   else if (view === 'telefon') renderTelefon();
+  else if (view === 'ut') renderUt();
 }
 
 $('oldalBtn').addEventListener('click', () => {

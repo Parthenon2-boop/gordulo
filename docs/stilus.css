@@ -143,6 +143,16 @@ main.lapnyitva .oldalgomb{display:none}
   aside.nagy{left:0;right:0;bottom:0;max-height:72%;border-radius:18px 18px 0 0;border-bottom:0;padding:4px 16px 40px;padding-bottom:max(40px,env(safe-area-inset-bottom))}
   aside.nagy .lapfej{margin:0 -16px 4px;width:calc(100% + 32px);border-radius:18px 18px 0 0}
   aside.uj{max-height:48%}
+  aside.utkicsi{max-height:36%}
   h2{font-size:23px}
   .seg.segt{grid-template-columns:1fr 1fr}
 }
+
+/* odavezetés */
+.seg.utmod button{padding:0 6px;font-size:15px}
+.utossz{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 4px;padding:10px 14px;border-radius:14px;background:var(--soft)}
+.utossz big{font-size:24px;font-weight:800}
+.utossz span{color:var(--mute);font-size:15px}
+.utlepes{margin:0;padding-left:22px}
+.utlepes li{padding:5px 0;border-bottom:1px solid var(--line)}
+.utlepes li:last-child{border-bottom:0}
