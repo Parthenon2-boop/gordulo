@@ -42,6 +42,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0}
 .legend i,.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:5px}
 .hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:600;background:var(--acc);color:var(--accink);padding:8px 16px;border-radius:20px;font-weight:700;font-size:14px;max-width:calc(100% - 120px);text-align:center;display:none}
 .hint.on{display:block}
+.offsav{position:absolute;left:50%;top:54px;transform:translateX(-50%);z-index:590;background:#2b3240;color:#fff;padding:7px 14px;border-radius:14px;font-size:13px;font-weight:600;max-width:calc(100% - 120px);text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.offsav[hidden]{display:none}
+.com.var{opacity:.7}
 .pin{background:none;border:0}
 .pin svg{display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
 .pin.on svg{transform:scale(1.25);transform-origin:50% 100%}

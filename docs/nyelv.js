@@ -388,6 +388,17 @@ const FORD = {
 'Követés': ['Follow', 'Folgen', 'Suivre', '跟随'],
 'Befejezés': ['End', 'Beenden', 'Terminer', '结束'],
 'Ez a böngésző nem tud értesítést küldeni.': ['This browser cannot send notifications.', 'Dieser Browser kann keine Benachrichtigungen senden.', 'Ce navigateur ne peut pas envoyer de notifications.', '此浏览器无法发送通知。'],
+// ---- offline
+'Offline vagy: a korábban betöltött jelöléseket és térképrészleteket látod.': ['You are offline: showing the markers and map areas loaded earlier.', 'Du bist offline: Du siehst die zuvor geladenen Markierungen und Kartenausschnitte.', 'Vous êtes hors ligne : vous voyez les repères et zones de carte chargés auparavant.', '你处于离线状态：显示的是之前加载的标记和地图区域。'],
+'Feltöltés folyamatban…': ['Uploading…', 'Wird hochgeladen…', 'Envoi en cours…', '正在上传…'],
+'{0} mentés vár feltöltésre.': ['{0} saved item(s) waiting to upload.', '{0} Eintrag/Einträge warten auf das Hochladen.', '{0} élément(s) en attente d’envoi.', '{0} 项内容等待上传。'],
+'feltöltésre vár': ['waiting to upload', 'wartet auf Hochladen', 'en attente d’envoi', '等待上传'],
+'Ez a jelölés még csak ezen az eszközön van. Amint lesz internet, automatikusan feltöltöm.': ['This marker is only on this device so far. It will be uploaded automatically once you are online.', 'Diese Markierung ist bisher nur auf diesem Gerät. Sobald du online bist, wird sie automatisch hochgeladen.', 'Ce repère n’est pour l’instant que sur cet appareil. Il sera envoyé automatiquement dès que vous serez en ligne.', '此标记目前仅保存在本设备上。联网后将自动上传。'],
+'Mégse töltsd fel': ['Don’t upload it', 'Doch nicht hochladen', 'Ne pas l’envoyer', '不要上传'],
+'Net nélkül ebben a böngészőben nem tudom elmenteni.': ['This browser cannot save it without internet.', 'Ohne Internet kann dieser Browser es nicht speichern.', 'Ce navigateur ne peut pas l’enregistrer sans Internet.', '此浏览器无法在离线时保存。'],
+'Feltöltve: {0} net nélkül mentett elem.': ['Uploaded: {0} item(s) saved offline.', 'Hochgeladen: {0} offline gespeicherte(r) Eintrag/Einträge.', 'Envoyé : {0} élément(s) enregistré(s) hors ligne.', '已上传：{0} 项离线保存的内容。'],
+'A hozzászólások net nélkül nem tölthetők be.': ['Comments can’t be loaded without internet.', 'Kommentare können ohne Internet nicht geladen werden.', 'Les commentaires ne peuvent pas être chargés sans Internet.', '离线时无法加载评论。'],
+'Nem sikerült feltölteni:': ['Could not upload:', 'Hochladen fehlgeschlagen:', 'Échec de l’envoi :', '上传失败：'],
 };
 
 function t(s, ...a) {

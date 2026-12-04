@@ -57,6 +57,50 @@ const hibaSzoveg = e => {
   return t('Hiba történt: ') + m;
 };
 
+/* ---------- offline: helyi adattár (IndexedDB) ---------- */
+// jelolesek: a már betöltött jelölések; hozzaszolasok: jelölésenként a hozzászólások és a saját értékelésed;
+// sor: a net nélkül elmentett jelölések, értékelések, megerősítések, hozzászólások (net esetén feltöltjük őket)
+const tar = (() => {
+  let dbp = null;
+  const nyit = () => dbp || (dbp = new Promise((ok, no) => {
+    const r = indexedDB.open('gordulo', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('jelolesek', {keyPath: 'id'});
+      d.createObjectStore('hozzaszolasok');
+      d.createObjectStore('sor', {keyPath: 'k', autoIncrement: true});
+    };
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  }).catch(e => { dbp = null; throw e; }));
+  const muv = async (st, mod, fn) => { const d = await nyit();
+    return new Promise((ok, no) => { const tx = d.transaction(st, mod); let ered; const r = fn(tx.objectStore(st));
+      if (r) r.onsuccess = () => { ered = r.result; };
+      tx.oncomplete = () => ok(ered); tx.onerror = tx.onabort = () => no(tx.error); }); };
+  return {
+    osszes: st => muv(st, 'readonly', s => s.getAll()),
+    get: (st, k) => muv(st, 'readonly', s => s.get(k)),
+    tesz: (st, v, k) => muv(st, 'readwrite', s => k === undefined ? s.put(v) : s.put(v, k)),
+    sok: (st, l) => muv(st, 'readwrite', s => { l.forEach(v => s.put(v)); }),
+    torol: (st, ks) => muv(st, 'readwrite', s => { [].concat(ks).forEach(k => s.delete(k)); })
+  };
+})();
+// hálózati hiba-e (ilyenkor a helyi adatot mutatjuk, a mentést pedig sorba tesszük)
+const halozatHiba = e => {
+  if (!navigator.onLine) return true;
+  const m = (e && (e.message || e.error_description || e.details)) || String(e);
+  return /Failed to fetch|NetworkError|Load failed|Network request failed|fetch failed|ERR_INTERNET|ERR_NAME|timeout|AbortError/i.test(m) || e?.name === 'AbortError' || e?.name === 'StorageUnknownError';
+};
+let offline = !navigator.onLine, sorLista = [];
+const sajatSor = () => user ? sorLista.filter(s => s.u === user.id) : [];
+function offSav() {
+  const s = $('offsav'); if (!s) return;
+  const db = sajatSor().length;
+  s.hidden = !offline && !db;
+  s.textContent = (offline ? '📴 ' + t('Offline vagy: a korábban betöltött jelöléseket és térképrészleteket látod.') : '⏳ ' + t('Feltöltés folyamatban…'))
+    + (db ? ' ' + t('{0} mentés vár feltöltésre.', db) : '');
+}
+function setOffline(on) { if (offline === on) return; offline = on; offSav(); }
+
 /* ---------- térkép ---------- */
 let start = {c: [47.4979, 19.0402], z: 13};
 try { const s = JSON.parse(localStorage.getItem('gordulo-nezet')); if (s && s.c) start = s; } catch (e) {}
@@ -80,7 +124,8 @@ function terkepFeliratok() {
   map.attributionControl.setPrefix('<a href="https://leafletjs.com" title="' + t('Térképkezelő program') + '">Leaflet</a>');
 }
 terkepFeliratok();
-const csempe = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: OSM_ATTR()}).addTo(map);
+// crossOrigin: így a service worker el tudja tenni a megnézett csempéket offline használatra
+const csempe = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, crossOrigin: true, attribution: OSM_ATTR()}).addTo(map);
 const featLayer = L.layerGroup().addTo(map);
 const draftLayer = L.layerGroup().addTo(map);
 
@@ -127,10 +172,40 @@ async function load() {
     .lte('min_lng', b.getEast()).gte('max_lng', b.getWest())
     .order('letrehozva', {ascending: false}).limit(500);
   if (seq !== loadSeq) return;
-  if (error) { if (view === 'list') panel.innerHTML = `<p class="msg">${esc(hibaSzoveg(error))}</p>`; return; }
+  if (error) {
+    if (halozatHiba(error)) return loadHelyi(b, seq);
+    if (view === 'list') panel.innerHTML = `<p class="msg">${esc(hibaSzoveg(error))}</p>`; return;
+  }
+  const voltOffline = offline;
+  setOffline(false);
   const ids = new Set(data.map(d => d.id));
-  items.forEach((v, k) => { if (!ids.has(k) && k !== sel) { items.delete(k); const l = layers.get(k); if (l) featLayer.removeLayer(l); layers.delete(k); } });
+  items.forEach((v, k) => { if (!ids.has(k) && k !== sel && !v.helyi) { items.delete(k); const l = layers.get(k); if (l) featLayer.removeLayer(l); layers.delete(k); } });
   data.forEach(d => items.set(d.id, d));
+  drawAll();
+  if (view === 'list') renderList();
+  mentHelyi(data, b);
+  if (voltOffline || sajatSor().length) szinkron();
+}
+const bentVan = (d, b) => d.max_lat >= b.getSouth() && d.min_lat <= b.getNorth() && d.max_lng >= b.getWest() && d.min_lng <= b.getEast();
+// a betöltött jelölések eltétele; ami ezen a részleten már nincs a szerveren, azt a helyi tárból is töröljük
+async function mentHelyi(data, b) {
+  try {
+    if (data.length < 500) {
+      const ids = new Set(data.map(d => d.id));
+      const regi = (await tar.osszes('jelolesek')).filter(d => bentVan(d, b) && !ids.has(d.id)).map(d => d.id);
+      if (regi.length) await tar.torol('jelolesek', regi);
+    }
+    await tar.sok('jelolesek', data);
+    localStorage.setItem('gordulo-mentve', String(Date.now()));
+  } catch (e) {}
+}
+// net nélkül: a korábban eltett jelölések erről a részletről
+async function loadHelyi(b, seq) {
+  let l = [];
+  try { l = await tar.osszes('jelolesek'); } catch (e) {}
+  if (seq !== loadSeq) return;
+  setOffline(true);
+  l.forEach(d => { if (!items.has(d.id) && bentVan(d, b)) items.set(d.id, d); });
   drawAll();
   if (view === 'list') renderList();
 }
@@ -140,8 +215,11 @@ map.on('moveend', () => {
 });
 
 async function refreshItem(id) {
-  const {data} = await sb.from('jelolesek_osszes').select('*').eq('id', id).maybeSingle();
-  if (data) { items.set(id, data); drawItem(data); } else { items.delete(id); const l = layers.get(id); if (l) featLayer.removeLayer(l); layers.delete(id); }
+  if (items.get(id)?.helyi) return items.get(id);
+  const {data, error} = await sb.from('jelolesek_osszes').select('*').eq('id', id).maybeSingle();
+  if (error) return items.get(id) || null;          // net nélkül marad, ami volt
+  if (data) { items.set(id, data); drawItem(data); tar.tesz('jelolesek', data).catch(() => {}); }
+  else { items.delete(id); const l = layers.get(id); if (l) featLayer.removeLayer(l); layers.delete(id); tar.torol('jelolesek', id).catch(() => {}); }
   return data;
 }
 
@@ -220,7 +298,15 @@ function nyelvFiokba() {
 async function loadProfil() {
   profil = null;
   nyelvFiokba();
-  if (user) { const {data} = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle(); profil = data; }
+  if (user) {
+    const {data, error} = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    profil = data;
+    // net nélkül a legutóbb eltett profil (név, avatar)
+    try {
+      if (error) { const p = JSON.parse(localStorage.getItem('gordulo-profil')); if (p && p.id === user.id) profil = p; }
+      else if (data) localStorage.setItem('gordulo-profil', JSON.stringify(data));
+    } catch (e) {}
+  }
   const fb = $('fiokBtn');
   fb.classList.toggle('av', !!(user && avKod(profil?.avatar)));
   fb.innerHTML = (user && avKod(profil?.avatar) ? avatarSvg(profil.avatar, 30) : '') + `<span>${esc(user ? (profil?.nev || t('Fiókom')) : t('Belépés'))}</span>`;
@@ -229,7 +315,7 @@ sb.auth.onAuthStateChange((ev, session) => {
   const was = user?.id;
   user = session?.user || null;
   if (ev === 'PASSWORD_RECOVERY') { recovery = true; view = 'auth'; }
-  if (was !== user?.id) setTimeout(async () => { await loadProfil(); render(); load(); }, 0);
+  if (was !== user?.id) setTimeout(async () => { await loadProfil(); await sorOlvas(); render(); load(); }, 0);
 });
 
 function renderAuth(mode = 'be', uzenet = '') {
@@ -356,11 +442,22 @@ async function renderDetail() {
   if (!it) { view = 'list'; return render(); }
   const seq = ++detSeq;
   const sajat = user && it.szerzo === user.id, mod = profil?.moderator;
+  // net nélkül mentett, még fel nem töltött jelölés
+  if (it.helyi) {
+    panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a listához')}</button>
+    <div><span class="pill st-${it.allapot}">${stNev(it.tipus, it.allapot)}</span><span class="kind">${t(TIPUS[it.tipus])}</span></div>
+    <h2>${esc(it.nev)}</h2>
+    <p class="box">⏳ ${t('Ez a jelölés még csak ezen az eszközön van. Amint lesz internet, automatikusan feltöltöm.')}</p>
+    ${it.cimkek.length ? `<div class="chips">${it.cimkek.map(c => `<span class="chip">${esc(t(c))}</span>`).join('')}</div>` : ''}
+    ${it.leiras ? `<p class="desc">${esc(it.leiras)}</p>` : ''}
+    <div class="row" style="margin-top:20px"><button type="button" class="btn danger" data-act="helyiTorol">${t('Mégse töltsd fel')}</button></div>`;
+    return;
+  }
   panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a listához')}</button>
   <div><span class="pill st-${it.allapot}">${stNev(it.tipus, it.allapot)}</span><span class="kind">${t(TIPUS[it.tipus])}</span>${it.rejtett ? `<span class="kind">· ${t('elrejtve')}</span>` : ''}</div>
   <h2>${esc(it.nev)}</h2>
   <div class="row" style="margin:4px 0 10px"><button type="button" class="btn pri" data-act="utnyit">🧭 ${t('Vezess oda')}</button></div>
-  ${it.foto_ut ? `<figure><img src="${esc(fotoUrl(it.foto_ut))}" alt="${t('Fotó:')} ${esc(it.nev)}" loading="lazy"></figure>` : ''}
+  ${it.foto_ut ? `<figure><img src="${esc(fotoUrl(it.foto_ut))}" crossorigin="anonymous" alt="${t('Fotó:')} ${esc(it.nev)}" loading="lazy"></figure>` : ''}
   <p class="small jelolte" style="margin-top:8px"><span id="szerzoAv"></span>${t('Jelölte:')} ${esc(it.szerzo_nev)}, ${mikor(it.letrehozva)}</p>
   ${it.cimkek.length ? `<div class="chips">${it.cimkek.map(c => `<span class="chip">${esc(t(c))}</span>`).join('')}</div>` : ''}
   ${it.leiras ? `<p class="desc">${esc(it.leiras)}</p>` : ''}
@@ -388,13 +485,29 @@ async function renderDetail() {
   ]);
   if (seq !== detSeq || view !== 'detail') return;
   sb.from('profiles').select('avatar').eq('id', it.szerzo).maybeSingle().then(({data}) => { const s = $('szerzoAv'); if (s && seq === detSeq && data) s.innerHTML = avatarSvg(data.avatar, 24); });
-  $('coms').innerHTML = coms.error ? `<p class="msg">${esc(hibaSzoveg(coms.error))}</p>`
-    : coms.data.length ? coms.data.map(c => `<div class="com">${avatarSvg(c.profiles?.avatar, 28)}<b>${esc(c.profiles?.nev || t('Névtelen'))}</b><span>${mikor(c.letrehozva)}${c.rejtett ? ' · ' + t('elrejtve') : ''}</span><p>${esc(c.szoveg)}</p>
+  // net nélkül a legutóbb eltett hozzászólások és saját értékelés; neten eltesszük őket
+  let comL = coms.data, comHiba = coms.error, enMentett = null, comNincs = false;
+  if (comHiba && halozatHiba(comHiba)) {
+    comL = []; comHiba = null; comNincs = true;
+    try { const m = await tar.get('hozzaszolasok', it.id); if (m) { comL = m; comNincs = false; } enMentett = await tar.get('hozzaszolasok', 'en:' + it.id); } catch (e) {}
+    if (seq !== detSeq || view !== 'detail') return;
+  } else if (!comHiba) tar.tesz('hozzaszolasok', comL, it.id).catch(() => {});
+  const varo = sajatSor().filter(s => s.tip === 'hsz' && s.jeloles === it.id);
+  $('coms').innerHTML = comHiba ? `<p class="msg">${esc(hibaSzoveg(comHiba))}</p>`
+    : comL.length || varo.length ? comL.map(c => `<div class="com">${avatarSvg(c.profiles?.avatar, 28)}<b>${esc(c.profiles?.nev || t('Névtelen'))}</b><span>${mikor(c.letrehozva)}${c.rejtett ? ' · ' + t('elrejtve') : ''}</span><p>${esc(c.szoveg)}</p>
       ${user && (c.szerzo === user.id || mod) ? `<button type="button" class="link" data-act="comDel" data-id="${esc(c.id)}" style="padding:4px 0;min-height:32px">${t('Törlés')}</button>` : ''}
       ${user && c.szerzo !== user.id ? `<button type="button" class="link" data-act="comRep" data-id="${esc(c.id)}" style="padding:4px 0;min-height:32px;margin-left:12px">${t('Jelentés')}</button>` : ''}</div>`).join('')
-    : `<p class="small">${t('Még nincs hozzászólás. Írd meg elsőként, milyen itt babakocsival.')}</p>`;
+      + varo.map(s => `<div class="com var">${avatarSvg(profil?.avatar, 28)}<b>${esc(profil?.nev || t('Névtelen'))}</b><span>⏳ ${t('feltöltésre vár')}</span><p>${esc(s.szoveg)}</p></div>`).join('')
+      + (comNincs ? `<p class="small">${t('A hozzászólások net nélkül nem tölthetők be.')}</p>` : '')
+    : comNincs ? `<p class="small">${t('A hozzászólások net nélkül nem tölthetők be.')}</p>` : `<p class="small">${t('Még nincs hozzászólás. Írd meg elsőként, milyen itt babakocsival.')}</p>`;
   if (mine) {
-    const r = mine[0].data?.csillag || 0, v = mine[1].data;
+    let r = mine[0].data?.csillag || 0, v = mine[1].data;
+    if (mine[0].error || mine[1].error) { r = enMentett?.r || 0; v = enMentett?.v ?? null; }
+    else tar.tesz('hozzaszolasok', {r, v}, 'en:' + it.id).catch(() => {});
+    // a még fel nem töltött saját értékelés / megerősítés
+    const vr = sajatSor().find(s => s.tip === 'ert' && s.jeloles === it.id), vm = sajatSor().find(s => s.tip === 'megerosit' && s.jeloles === it.id);
+    if (vr) r = vr.csillag;
+    if (vm) v = vm.v === null ? null : {igy_van: vm.v};
     panel.querySelectorAll('[data-act=rate]').forEach(b => b.classList.toggle('on', +b.dataset.v <= r));
     panel.dataset.myRate = r;
     panel.dataset.myVote = v ? (v.igy_van ? '1' : '0') : '';
@@ -1124,6 +1237,17 @@ async function autoNev(d) {
 
 async function saveNew() {
   const btn = $('nsave'); btn.disabled = true; $('nmsg').textContent = t('Mentés…');
+  const geom = draft.t !== 'szakasz' ? {type: 'Point', coordinates: [draft.pts[0][1], draft.pts[0][0]]} : {type: 'LineString', coordinates: egyszerusit(draft.pts).map(p => [p[1], p[0]])};
+  const adat = {tipus: draft.t, geom, allapot: draft.st, nev: draft.name.trim().length >= 2 ? draft.name.trim() : null, cimkek: draft.tags, leiras: draft.note.trim() || null};
+  // net nélkül: eltesszük, és amint lesz net, feltöltjük
+  const sorbaTesz = async () => {
+    try {
+      const k = await sorba({tip: 'uj', adat, foto: draft.blob ? await draft.blob.arrayBuffer() : null});
+      draft = null; draftLayer.clearLayers();
+      open('helyi-' + k);
+    } catch (e) { $('nmsg').textContent = t('Net nélkül ebben a böngészőben nem tudom elmenteni.'); btn.disabled = false; }
+  };
+  if (!navigator.onLine) return sorbaTesz();
   let foto = null;
   try {
     if (draft.blob) {
@@ -1131,17 +1255,102 @@ async function saveNew() {
       const up = await sb.storage.from('fotok').upload(foto, draft.blob, {contentType: 'image/jpeg', upsert: false});
       if (up.error) throw up.error;
     }
-    const geom = draft.t !== 'szakasz' ? {type: 'Point', coordinates: [draft.pts[0][1], draft.pts[0][0]]} : {type: 'LineString', coordinates: egyszerusit(draft.pts).map(p => [p[1], p[0]])};
-    const {data, error} = await sb.from('jelolesek').insert({tipus: draft.t, geom, allapot: draft.st, nev: draft.name.trim().length >= 2 ? draft.name.trim() : await autoNev(draft), cimkek: draft.tags, leiras: draft.note.trim() || null, foto_ut: foto}).select('id').single();
+    if (!adat.nev) adat.nev = await autoNev(draft);
+    const {data, error} = await sb.from('jelolesek').insert({...adat, foto_ut: foto}).select('id').single();
     if (error) throw error;
     draft = null; draftLayer.clearLayers();
     await refreshItem(data.id);
     open(data.id);
   } catch (err) {
-    if (foto) sb.storage.from('fotok').remove([foto]);
+    if (foto) sb.storage.from('fotok').remove([foto]).catch(() => {});
+    if (halozatHiba(err)) { adat.nev = draft.name.trim().length >= 2 ? draft.name.trim() : null; return sorbaTesz(); }
     $('nmsg').textContent = hibaSzoveg(err); btn.disabled = false;
   }
 }
+
+/* ---------- offline mentések sora: net esetén feltöltjük ---------- */
+// egy net nélkül mentett jelölés a térképen (amíg fel nem töltjük)
+function helyiElem(s) {
+  const a = s.adat, pts = a.geom.type === 'Point' ? [a.geom.coordinates] : a.geom.coordinates;
+  const lat = pts.map(p => p[1]), lng = pts.map(p => p[0]);
+  return {id: 'helyi-' + s.k, helyi: true, tipus: a.tipus, geom: a.geom, allapot: a.allapot, nev: a.nev || t(HELYEK[a.tipus]?.nev || (a.tipus === 'szakasz' ? 'Útszakasz' : 'Jelölés')),
+    cimkek: a.cimkek, leiras: a.leiras, foto_ut: null, szerzo: s.u, szerzo_nev: profil?.nev || '', letrehozva: new Date(s.ido).toISOString(),
+    min_lat: Math.min(...lat), max_lat: Math.max(...lat), min_lng: Math.min(...lng), max_lng: Math.max(...lng),
+    atlag: 0, ertekeles_db: 0, hozzaszolas_db: 0, igy_van_db: 0, mar_nem_db: 0, rejtett: false};
+}
+async function sorOlvas() {
+  try { sorLista = await tar.osszes('sor'); } catch (e) { sorLista = []; }
+  const kell = new Set(sajatSor().filter(s => s.tip === 'uj').map(s => 'helyi-' + s.k));
+  items.forEach((v, k) => { if (v.helyi && !kell.has(k)) { items.delete(k); const l = layers.get(k); if (l) featLayer.removeLayer(l); layers.delete(k); } });
+  sajatSor().filter(s => s.tip === 'uj').forEach(s => { const h = helyiElem(s); items.set(h.id, h); drawItem(h); });
+  offSav();
+}
+async function sorba(s) {
+  s.u = user.id; s.ido = Date.now();
+  // értékelésből és megerősítésből jelölésenként csak a legutóbbi számít
+  if (s.tip === 'ert' || s.tip === 'megerosit') {
+    const regi = sajatSor().filter(r => r.tip === s.tip && r.jeloles === s.jeloles).map(r => r.k);
+    if (regi.length) await tar.torol('sor', regi);
+  }
+  const k = await tar.tesz('sor', s);
+  await sorOlvas();
+  return k;
+}
+// egy elem feltöltése: true = kész, null = nincs net (később újra), egyéb hiba esetén a hibaüzenet szövege
+async function feltolt(s) {
+  const baj = e => halozatHiba(e) || /JWT|401/.test(e?.message || '') ? null : hibaSzoveg(e);
+  try {
+    if (s.tip === 'uj') {
+      let foto = null;
+      if (s.foto) {
+        foto = `${s.u}/${crypto.randomUUID()}.jpg`;
+        const up = await sb.storage.from('fotok').upload(foto, new Blob([s.foto], {type: 'image/jpeg'}), {contentType: 'image/jpeg', upsert: false});
+        if (up.error) return baj(up.error);
+      }
+      const a = {...s.adat};
+      if (!a.nev) { const c = a.geom.type === 'Point' ? [a.geom.coordinates] : a.geom.coordinates; a.nev = await autoNev({t: a.tipus, pts: c.map(ll)}); }
+      const {data, error} = await sb.from('jelolesek').insert({...a, foto_ut: foto}).select('id').single();
+      if (error) { if (foto) sb.storage.from('fotok').remove([foto]).catch(() => {}); return baj(error); }
+      if (sel === 'helyi-' + s.k) sel = data.id;
+      await refreshItem(data.id);
+      return true;
+    }
+    const r = s.tip === 'ert' ? await sb.from('ertekelesek').upsert({jeloles: s.jeloles, szerzo: s.u, csillag: s.csillag})
+      : s.tip === 'megerosit' ? (s.v === null ? await sb.from('megerositesek').delete().eq('jeloles', s.jeloles).eq('szerzo', s.u)
+        : await sb.from('megerositesek').upsert({jeloles: s.jeloles, szerzo: s.u, igy_van: s.v}))
+      : await sb.from('hozzaszolasok').insert({jeloles: s.jeloles, szoveg: s.szoveg});
+    if (r.error) return baj(r.error);
+    await refreshItem(s.jeloles);
+    return true;
+  } catch (e) { return baj(e); }
+}
+let szinkronFut = false;
+async function szinkron() {
+  if (szinkronFut || !user || !sajatSor().length) return;
+  szinkronFut = true;
+  let kesz = 0, hibak = [];
+  try {
+    await sb.auth.getSession();          // lejárt belépést előbb megújítja
+    for (const s of sajatSor()) {
+      const e = await feltolt(s);
+      if (e === null) { setOffline(true); break; }
+      await tar.torol('sor', s.k);
+      if (e === true) kesz++; else hibak.push(e);
+    }
+  } catch (e) {}
+  await sorOlvas();
+  szinkronFut = false;
+  if (kesz || hibak.length) {
+    const h = $('hint');
+    h.textContent = (kesz ? t('Feltöltve: {0} net nélkül mentett elem.', kesz) : '') + (hibak.length ? ' ' + t('Nem sikerült feltölteni:') + ' ' + hibak.join('; ') : '');
+    h.classList.add('on'); setTimeout(() => { if (view !== 'new') h.classList.remove('on'); }, hibak.length ? 9000 : 4000);
+    if (view === 'detail') renderDetail(); else if (view === 'list') renderList();
+  }
+}
+addEventListener('online', () => { load(); szinkron(); });
+addEventListener('offline', () => setOffline(true));
+// a navigator.onLine nem mindig megbízható (pl. az Android-alkalmazásban): ha van várakozó mentés, időnként újrapróbáljuk
+setInterval(() => { if (sajatSor().length && navigator.onLine) szinkron(); }, 60000);
 
 /* ---------- moderálás ---------- */
 async function renderMod() {
@@ -1203,23 +1412,34 @@ panel.addEventListener('click', async e => {
   else if (act === 'tema') { tema = b.dataset.v; try { localStorage.setItem('gordulo-tema', tema); } catch (x) {} temaAlkalmaz(); render(); }
   else if (act === 'rate' && it && user) {
     const v = +b.dataset.v;
-    const {error} = await sb.from('ertekelesek').upsert({jeloles: it.id, szerzo: user.id, csillag: v});
-    if (!error) { await refreshItem(it.id); renderDetail(); }
+    const {error} = navigator.onLine ? await sb.from('ertekelesek').upsert({jeloles: it.id, szerzo: user.id, csillag: v}) : {error: {message: 'Failed to fetch'}};
+    if (error && halozatHiba(error)) { await sorba({tip: 'ert', jeloles: it.id, csillag: v}).catch(() => {}); renderDetail(); }
+    else if (!error) { await refreshItem(it.id); renderDetail(); }
   }
   else if (act === 'vote' && it) {
     if (!user) { view = 'auth'; render(); return; }
-    const v = b.dataset.v === '1', cur = panel.dataset.myVote;
-    const r = cur === b.dataset.v
+    const v = b.dataset.v === '1', cur = panel.dataset.myVote, torles = cur === b.dataset.v;
+    const r = !navigator.onLine ? {error: {message: 'Failed to fetch'}} : torles
       ? await sb.from('megerositesek').delete().eq('jeloles', it.id).eq('szerzo', user.id)
       : await sb.from('megerositesek').upsert({jeloles: it.id, szerzo: user.id, igy_van: v});
-    if (!r.error) { await refreshItem(it.id); renderDetail(); }
+    if (r.error && halozatHiba(r.error)) { await sorba({tip: 'megerosit', jeloles: it.id, v: torles ? null : v}).catch(() => {}); renderDetail(); }
+    else if (!r.error) { await refreshItem(it.id); renderDetail(); }
   }
   else if (act === 'com' && it) {
     const sz = $('ctext').value.trim(); if (!sz) { $('ctext').focus(); return; }
     b.disabled = true;
-    const {error} = await sb.from('hozzaszolasok').insert({jeloles: it.id, szoveg: sz});
+    const {error} = navigator.onLine ? await sb.from('hozzaszolasok').insert({jeloles: it.id, szoveg: sz}) : {error: {message: 'Failed to fetch'}};
+    if (error && halozatHiba(error)) {
+      try { await sorba({tip: 'hsz', jeloles: it.id, szoveg: sz}); }
+      catch (x) { $('cMsg').textContent = t('Net nélkül ebben a böngészőben nem tudom elmenteni.'); b.disabled = false; return; }
+      await renderDetail(); panel.scrollTop = panel.scrollHeight; return;
+    }
     if (error) { $('cMsg').textContent = hibaSzoveg(error); b.disabled = false; return; }
     await refreshItem(it.id); await renderDetail(); panel.scrollTop = panel.scrollHeight;
+  }
+  else if (act === 'helyiTorol' && it?.helyi) {
+    await tar.torol('sor', +it.id.slice(6)).catch(() => {});
+    sel = null; view = 'list'; await sorOlvas(); render();
   }
   else if (act === 'comDel') {
     if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = t('Biztosan törlöd? Kattints újra.'); return; }
@@ -1345,6 +1565,7 @@ $('oldalBtn').addEventListener('click', () => {
   const {data} = await sb.auth.getSession();
   user = data.session?.user || null;
   await loadProfil();
+  await sorOlvas();
   render(); load();
 })();
 
