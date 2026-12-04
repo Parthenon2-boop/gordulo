@@ -968,10 +968,48 @@ function renderBeall() {
   <p class="small">${t('Automatikus: a telefonod vagy a géped beállítását követi.')}</p>
   <h3>${t('Nyelv')}</h3>
   ${nyelvValaszto()}
+  <h3>⌚ ${t('Okosóra')}</h3>
+  ${oraBeallitas()}
   <h3>${t('Adatkezelés')}</h3>
   <p class="small">${t('Hogy milyen adatot tárolunk, miért és meddig, azt az adatkezelési tájékoztató írja le.')}</p>
   <p><a class="btn" href="adatvedelem.html?lang=${nyelv}">🔒 ${t('Adatkezelési tájékoztató')}</a></p>`;
 }
+// okosóra: navigáláskor értesítés minden fordulóról; a telefonnal párosított óra ezt mutatja
+const ANDROID_APP = /GorduloApp/.test(navigator.userAgent);
+let oraUzenet = '';
+function oraBeallitas() {
+  let be = false; try { be = localStorage.getItem('gordulo-ora') === '1'; } catch (e) {}
+  if ('Notification' in window && Notification.permission !== 'granted') be = false;
+  const megj = IOS
+    ? t('Apple Watch: az iPhone csak lezárt képernyőnél küldi tovább az értesítéseket az órára, lezárt telefonon viszont a weboldalak nem futnak, ezért navigálás közben az Apple Watch nem tud jelezni. Ehhez külön iPhone-alkalmazás kellene.')
+    : ANDROID_APP
+      ? t('Az Android-alkalmazásban ez még nem működik: nyisd meg a gordulunk.hu oldalt Chrome-ban, és ott kapcsold be.')
+      : t('Navigálás közben minden forduló előtt értesítést kapsz; a telefonnal párosított óra (pl. Wear OS) ezt is megmutatja.');
+  return `<label class="kapcs"><input type="checkbox" data-n="oraBe"${be ? ' checked' : ''}${IOS || ANDROID_APP ? ' disabled' : ''}> ${t('Értesítés a fordulókról az órára')}</label>
+  <p class="small">${megj}</p>${oraUzenet ? `<p class="msg">${oraUzenet}</p>` : ''}`;
+}
+document.addEventListener('change', async e => {
+  if (!e.target.matches('input[data-n=oraBe]')) return;
+  oraUzenet = '';
+  let be = e.target.checked;
+  if (be) {
+    if (!('Notification' in window)) { be = false; oraUzenet = t('Ez a böngésző nem tud értesítést küldeni.'); }
+    else {
+      const eng = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (eng !== 'granted') { be = false; oraUzenet = t('Az értesítések nincsenek engedélyezve, így az órára sem tudok jelezni.'); }
+      else {
+        try {
+          const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+          const o = {body: t('Az órán is látod majd, merre kell fordulni.'), tag: 'gordulo-nav', icon: 'ikon-192.png', badge: 'ikon-192.png'};
+          if (reg) await reg.showNotification('⌚ Gördülünk', o); else new Notification('⌚ Gördülünk', o);
+        } catch (x) {}
+      }
+    }
+  }
+  try { localStorage.setItem('gordulo-ora', be ? '1' : '0'); } catch (x) {}
+  if (nav) nav.ora = be;
+  if (view === 'beall') renderBeall();
+});
 // a nyelvválasztó (a listában, a fiókban és az útvonalnál)
 function nyelvValaszto() {
   return `<label class="small utnyelv">🌐 <select data-n="nyelv" aria-label="${t('Nyelv')}">${Object.entries(NYELV).map(([k, v]) => `<option value="${k}"${k === nyelv ? ' selected' : ''}>${v.nev}</option>`).join('')}</select></label>`;
