@@ -63,12 +63,13 @@ const hibaSzoveg = e => {
 const tar = (() => {
   let dbp = null;
   const nyit = () => dbp || (dbp = new Promise((ok, no) => {
-    const r = indexedDB.open('gordulo', 1);
+    const r = indexedDB.open('gordulo', 2);
     r.onupgradeneeded = () => {
-      const d = r.result;
-      d.createObjectStore('jelolesek', {keyPath: 'id'});
-      d.createObjectStore('hozzaszolasok');
-      d.createObjectStore('sor', {keyPath: 'k', autoIncrement: true});
+      const d = r.result, van = n => d.objectStoreNames.contains(n);
+      if (!van('jelolesek')) d.createObjectStore('jelolesek', {keyPath: 'id'});
+      if (!van('hozzaszolasok')) d.createObjectStore('hozzaszolasok');
+      if (!van('sor')) d.createObjectStore('sor', {keyPath: 'k', autoIncrement: true});
+      if (!van('uthalo')) d.createObjectStore('uthalo');      // offline útvonaltervezéshez: cellánként a gyalogos úthálózat
     };
     r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
   }).catch(e => { dbp = null; throw e; }));
@@ -81,7 +82,8 @@ const tar = (() => {
     get: (st, k) => muv(st, 'readonly', s => s.get(k)),
     tesz: (st, v, k) => muv(st, 'readwrite', s => k === undefined ? s.put(v) : s.put(v, k)),
     sok: (st, l) => muv(st, 'readwrite', s => { l.forEach(v => s.put(v)); }),
-    torol: (st, ks) => muv(st, 'readwrite', s => { [].concat(ks).forEach(k => s.delete(k)); })
+    torol: (st, ks) => muv(st, 'readwrite', s => { [].concat(ks).forEach(k => s.delete(k)); }),
+    urit: st => muv(st, 'readwrite', s => s.clear())
   };
 })();
 // hálózati hiba-e (ilyenkor a helyi adatot mutatjuk, a mentést pedig sorba tesszük)
@@ -211,6 +213,7 @@ async function loadHelyi(b, seq) {
 }
 map.on('moveend', () => {
   clearTimeout(loadTimer); loadTimer = setTimeout(load, 250);
+  uhNezet();
   try { const c = map.getCenter(); localStorage.setItem('gordulo-nezet', JSON.stringify({c: [c.lat, c.lng], z: map.getZoom()})); } catch (e) {}
 });
 
@@ -628,23 +631,129 @@ function vhKeres(mod, a, b, kerul, kerekes = true) {
     return j.trip;
   });
 }
+/* ---------- offline útvonaltervezés: úthálózat letöltése és tervezés (uthalo.js) ---------- */
+// Net mellett a megnézett környékek (kb. 2×2 km-es cellák) gyalogos úthálózatát letöltjük az OpenStreetMapből (Overpass API),
+// és az eszközön eltesszük; net nélkül ebből tervezünk. Cellánként egyszer, 60 naponként frissítve; legfeljebb UH_MAX cella.
+// több nyilvános Overpass-szerver: ha az egyik túlterhelt vagy hibás, a következővel próbálkozunk
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const UH_MAX = 150, UH_FRISS = 60 * 86400e3;
+let uhMeta = {}, uhSor = [], uhFut = false;
+try { uhMeta = JSON.parse(localStorage.getItem('gordulo-uthalo')) || {}; } catch (e) {}
+const uhBe = () => { try { return localStorage.getItem('gordulo-uthalo-be') !== '0'; } catch (e) { return true; } };
+const uhMentMeta = () => { try { localStorage.setItem('gordulo-uthalo', JSON.stringify(uhMeta)); } catch (e) {} };
+function uhKell(kulcsok) {
+  if (!uhBe() || !navigator.onLine) return;
+  for (const k of kulcsok) if ((!uhMeta[k] || Date.now() - uhMeta[k].ido > UH_FRISS) && !uhSor.includes(k)) uhSor.push(k);
+  uhFuttat();
+}
+// a látott terület cellái (utcaszintű nagyításnál)
+function uhNezet() {
+  if (map.getZoom() < 14) return;
+  const b = map.getBounds(), k = Uthalo.cellak(b.getSouth(), b.getWest(), b.getNorth(), b.getEast()).filter(c => { const [d, ny, e, kk] = Uthalo.cellaKeret(c); return magyarE([(d + e) / 2, (ny + kk) / 2]) || magyarE([d, ny]) || magyarE([e, kk]); });
+  if (k.length <= 9) uhKell(k);
+}
+// egy (neten tervezett) útvonal menti cellák, hogy visszafelé vagy letérés után net nélkül is menjen
+function uhUtvonal(pts) {
+  const k = new Set(); pts.forEach((p, i) => { if (i % 5 === 0 || i === pts.length - 1) k.add(Uthalo.cella(p[0], p[1])); });
+  if (k.size <= 30) uhKell([...k]);
+}
+async function uhFuttat() {
+  if (uhFut) return; uhFut = true;
+  let vegpont = 0, hibak = 0;
+  while (uhSor.length && navigator.onLine && uhBe() && hibak < 4) {
+    const k = uhSor[0];
+    try {
+      const ac = new AbortController(), ido = setTimeout(() => ac.abort(), 60000);
+      const r = await fetch(OVERPASS[vegpont], {method: 'POST', body: 'data=' + encodeURIComponent(Uthalo.lekeres(k)), headers: {'Content-Type': 'application/x-www-form-urlencoded'}, signal: ac.signal});
+      clearTimeout(ido);
+      if (!r.ok) throw new Error('overpass ' + r.status);
+      const w = Uthalo.tomorit(await r.json());
+      await tar.tesz('uthalo', w, k);
+      uhMeta[k] = {ido: Date.now(), db: w.length};
+      // a legrégebbiek törlése, ha túl sok
+      const kk = Object.keys(uhMeta).sort((a, b) => uhMeta[a].ido - uhMeta[b].ido);
+      if (kk.length > UH_MAX) { const torol = kk.slice(0, kk.length - UH_MAX); await tar.torol('uthalo', torol); torol.forEach(x => delete uhMeta[x]); }
+      uhMentMeta();
+      uhSor.shift(); hibak = 0;
+      await new Promise(ok => setTimeout(ok, 1500));       // kíméljük az Overpass-szervert
+    } catch (e) {
+      hibak++; vegpont = (vegpont + 1) % OVERPASS.length;
+      await new Promise(ok => setTimeout(ok, 8000 * hibak));
+    }
+  }
+  if (hibak >= 4) uhSor = [];
+  uhFut = false;
+  if (view === 'beall') renderBeall();
+}
+async function offlineTervez(a, b) {
+  const pad = 0.006;
+  const kulcsok = Uthalo.cellak(Math.min(a[0], b[0]) - pad, Math.min(a[1], b[1]) - pad * 1.5, Math.max(a[0], b[0]) + pad, Math.max(a[1], b[1]) + pad * 1.5);
+  if (kulcsok.length > 60) return {hiba: 'messze'};
+  if (!uhMeta[Uthalo.cella(a[0], a[1])] || !uhMeta[Uthalo.cella(b[0], b[1])]) return {hiba: 'nincsadat'};   // az indulás vagy a cél környéke nincs letöltve
+  const cl = [];
+  for (const k of kulcsok) { if (!uhMeta[k]) continue; try { const w = await tar.get('uthalo', k); if (w) cl.push(w); } catch (e) {} }
+  if (!cl.length) return {hiba: 'nincsadat'};
+  // a „Nem járható” és „Nehézkes” jelölések pontjai (ezek közelében drágább az út)
+  const kerul = {r: [], y: []};
+  for (const it of items.values()) {
+    if (HELYEK[it.tipus] || it.rejtett || it.allapot === 'g' || it.helyi) continue;
+    (it.tipus === 'szakasz' ? it.geom.coordinates.map(ll) : [ll(it.geom.coordinates)]).forEach(p => kerul[it.allapot].push(p));
+  }
+  await new Promise(ok => setTimeout(ok, 0));
+  return Uthalo.tervez(cl, a, b, kerul);
+}
+// a fordulók szövege (a Valhalla-lépések mezőivel, hogy a navigáció ugyanúgy kezelje)
+const OFF_SZO = {
+  hu: {1: 'Indulj el', 8: 'Haladj tovább egyenesen', 9: 'Fordulj enyhén jobbra', 10: 'Fordulj jobbra', 11: 'Fordulj élesen jobbra', 14: 'Fordulj élesen balra', 15: 'Fordulj balra', 16: 'Fordulj enyhén balra', 4: 'Megérkeztél',
+    nev: (n, tip) => ` a(z) ${n} ${tip === 1 || tip === 8 ? 'utcán' : 'utcára'}`, z: ', és kelj át a zebrán', l: ' a lépcső felé', f: ' a lift felé', j: ' a járdára', g: ' a gyalogútra', o: ' az ösvényre'},
+  en: {1: 'Head out', 8: 'Continue straight', 9: 'Bear right', 10: 'Turn right', 11: 'Make a sharp right', 14: 'Make a sharp left', 15: 'Turn left', 16: 'Bear left', 4: 'You have arrived',
+    nev: (n, tip) => (tip === 1 || tip === 8 ? ' on ' : ' onto ') + n, z: ' and cross at the crosswalk', l: ' towards the steps', f: ' towards the lift', j: ' onto the sidewalk', g: ' onto the footpath', o: ' onto the path'},
+  de: {1: 'Losgehen', 8: 'Geradeaus weiter', 9: 'Leicht rechts halten', 10: 'Rechts abbiegen', 11: 'Scharf rechts abbiegen', 14: 'Scharf links abbiegen', 15: 'Links abbiegen', 16: 'Leicht links halten', 4: 'Ziel erreicht',
+    nev: n => ' auf ' + n, z: ' und den Zebrastreifen überqueren', l: ' Richtung Treppe', f: ' Richtung Aufzug', j: ' auf den Gehweg', g: ' auf den Fußweg', o: ' auf den Pfad'},
+  fr: {1: 'Partez', 8: 'Continuez tout droit', 9: 'Serrez à droite', 10: 'Tournez à droite', 11: 'Tournez fortement à droite', 14: 'Tournez fortement à gauche', 15: 'Tournez à gauche', 16: 'Serrez à gauche', 4: 'Vous êtes arrivé',
+    nev: n => ' sur ' + n, z: ' et traversez au passage piéton', l: ' vers l’escalier', f: ' vers l’ascenseur', j: ' sur le trottoir', g: ' sur le chemin piéton', o: ' sur le sentier'},
+  zh: {1: '出发', 8: '直行', 9: '稍向右', 10: '右转', 11: '向右急转', 14: '向左急转', 15: '左转', 16: '稍向左', 4: '您已到达目的地',
+    nev: n => '，进入' + n, z: '，并走人行横道', l: '，前往台阶', f: '，前往电梯', j: '，走人行道', g: '，走人行步道', o: '，走小路'}
+};
+function offLepesek(off) {
+  const S = OFF_SZO[nyelv] || OFF_SZO.en;
+  return off.lepesek.map(m => {
+    const u = m.ut || {};
+    const toldas = m.type === 4 ? '' : u.nev ? S.nev(u.nev, m.type) : (S[u.f] && !(m.type === 1 && u.f === 'z') ? S[u.f] : '');
+    const s = S[m.type] + toldas + (nyelv === 'zh' ? '。' : '.');
+    return {type: m.type, instruction: s, verbal_pre_transition_instruction: s, verbal_transition_alert_instruction: s.replace(/[.。]$/, ''), begin_shape_index: m.i, length: m.hossz};
+  });
+}
+async function uhTorol() { uhSor = []; uhMeta = {}; uhMentMeta(); try { await tar.urit('uthalo'); } catch (e) {} }
+
 async function utTervez() {
   if (!ut || !ut.start) return;
   const u = ut, seq = ++utKerSeq;
   u.keres = true; u.hiba = ''; u.ered = null; renderUt();
   const kerul = u.mod === 'baba' ? kerulendo(u.start, u.cel) : [];
-  let trip = null, megj = '';
+  let trip = null, megj = '', off = null;
   const probak = u.mod === 'baba'
     ? [[kerul, true], [kerul, false], [[], false]]          // kerekesszékes profil → sima gyalogos, lépcsőkerüléssel → kizárások nélkül
     : [[[], true]];
-  for (const [k, kerekes] of probak) {
+  if (navigator.onLine) for (const [k, kerekes] of probak) {
     try { trip = await vhKeres(u.mod, u.start, u.cel, k, kerekes); if (kerul.length && !k.length) megj = t('A „Nem járható” jelöléseket ezen az úton nem lehetett elkerülni.'); break; }
-    catch (e) { if (e.name === 'AbortError') break; }
+    catch (e) { if (e.name === 'AbortError' || halozatHiba(e)) break; }
   }
   if (seq !== utKerSeq || u !== ut) return;
+  // net nélkül, vagy ha a tervező nem érhető el: a telefonon tárolt úthálózatból
+  if (!trip) {
+    off = await offlineTervez(u.start, u.cel);
+    if (seq !== utKerSeq || u !== ut) return;
+  }
   u.keres = false;
-  if (!trip) { u.hiba = t('Nem találtam útvonalat, vagy az útvonaltervező most nem érhető el. Próbáld újra kicsit később.'); utLayer.clearLayers(); return renderUt(); }
-  const leg = trip.legs[0], pts = dekodol(leg.shape);
+  if (!trip && (!off || off.hiba)) {
+    u.hiba = !navigator.onLine || offline
+      ? t({nincsadat: 'Net nélkül csak olyan környéken tudok útvonalat tervezni, amelyet korábban net mellett megnéztél a térképen (legalább utcaszintű nagyításban).', messze: 'Net nélkül legfeljebb kb. 10 km-es útvonalat tudok tervezni.', nincsut: 'A telefonon tárolt úthálózatban nem találtam útvonalat a két pont között.'}[off?.hiba] || 'Nincs internetkapcsolat, vagy a szerver nem érhető el.')
+      : t('Nem találtam útvonalat, vagy az útvonaltervező most nem érhető el. Próbáld újra kicsit később.');
+    utLayer.clearLayers(); return renderUt();
+  }
+  const leg = trip ? trip.legs[0] : null, pts = trip ? dekodol(leg.shape) : off.pts;
+  if (trip) uhUtvonal(pts);
   // útközbeni jelölések: nehézkes / nem járható szakaszok és pontok, liftek
   const minta = pts.filter((p, i) => i % 3 === 0 || i === pts.length - 1), kozel = [];
   for (const it of items.values()) {
@@ -654,8 +763,10 @@ async function utTervez() {
     const ip = it.tipus === 'szakasz' ? it.geom.coordinates.map(ll) : [ll(it.geom.coordinates)];
     if (ip.some(p => minta.some(q => tavM(p, q) < 30))) kozel.push(it);
   }
-  u.ered = {pts, km: trip.summary.length, perc: Math.max(1, Math.round(trip.summary.time / 60)), lepesek: leg.maneuvers || [], megj, kozel,
-    kizart: u.mod === 'baba' ? kerul.length : 0};
+  u.ered = trip
+    ? {pts, km: trip.summary.length, perc: Math.max(1, Math.round(trip.summary.time / 60)), lepesek: leg.maneuvers || [], megj, kozel, kizart: u.mod === 'baba' ? kerul.length : 0}
+    : {pts, km: off.km, perc: Math.max(1, Math.round(off.km * 15)), lepesek: offLepesek(off), kozel, kizart: 0, offline: true,
+       megj: t('Net nélkül, a telefonon tárolt úthálózatból terveztem. Ez egyszerűbb, mint a szokásos tervező: a helyszínen mindig nézd meg, valóban járható-e.')};
   utLayer.clearLayers();
   const sz = UTMOD[u.mod].szin;
   L.polyline(pts, {color: '#fff', weight: 10, opacity: .9, interactive: false}).addTo(utLayer);
@@ -1073,7 +1184,7 @@ function renderVissza() {
 }
 /* ---------- beállítások: stílus, nyelv, adatkezelés ---------- */
 function renderBeall() {
-  const g = (v, ikon, cim) => `<button type="button" data-act="tema" data-v="${v}" aria-pressed="${tema === v}">${ikon} ${t(cim)}</button>`;
+  const g = (v, ikon, cim) => `<button type="button" data-act="tema" data-v="${v}" aria-pressed="${tema === v}"><span aria-hidden="true">${ikon}</span><span>${t(cim)}</span></button>`;
   panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a térképhez')}</button>
   <h2>${t('Beállítások')}</h2>
   <h3>${t('Stílus')}</h3>
@@ -1083,6 +1194,10 @@ function renderBeall() {
   ${nyelvValaszto()}
   <h3>⌚ ${t('Okosóra')}</h3>
   ${oraBeallitas()}
+  <h3>🧭 ${t('Útvonaltervezés net nélkül')}</h3>
+  <label class="row small" style="align-items:flex-start"><input type="checkbox" id="uhBe" ${uhBe() ? 'checked' : ''} style="width:22px;height:22px;margin:0"> <span>${t('A térképen megnézett környékek úthálózatának mentése, hogy net nélkül is tudjak útvonalat tervezni')}</span></label>
+  <p class="small">${t('Elmentett környékek (kb. 2×2 km): {0}.', Object.keys(uhMeta).length)}${uhSor.length ? ' ' + t('Letöltés folyamatban: még {0}.', uhSor.length) : ''} ${t('Egy környék letöltése kb. 0,5–3 MB adatforgalom.')}</p>
+  ${Object.keys(uhMeta).length ? `<div class="row"><button type="button" class="btn" data-act="uhTorol">${t('Elmentett úthálózat törlése')}</button></div>` : ''}
   <h3>${t('Adatkezelés')}</h3>
   <p class="small">${t('Hogy milyen adatot tárolunk, miért és meddig, azt az adatkezelési tájékoztató írja le.')}</p>
   <p><a class="btn" href="adatvedelem.html?lang=${nyelv}">🔒 ${t('Adatkezelési tájékoztató')}</a></p>`;
@@ -1101,6 +1216,11 @@ function oraBeallitas() {
   return `<label class="kapcs"><input type="checkbox" data-n="oraBe"${be ? ' checked' : ''}${IOS || ANDROID_APP ? ' disabled' : ''}> ${t('Értesítés a fordulókról az órára')}</label>
   <p class="small">${megj}</p>${oraUzenet ? `<p class="msg">${oraUzenet}</p>` : ''}`;
 }
+document.addEventListener('change', e => {
+  if (e.target.id !== 'uhBe') return;
+  try { localStorage.setItem('gordulo-uthalo-be', e.target.checked ? '1' : '0'); } catch (x) {}
+  if (e.target.checked) uhNezet(); else uhSor = [];
+});
 document.addEventListener('change', async e => {
   if (!e.target.matches('input[data-n=oraBe]')) return;
   oraUzenet = '';
@@ -1437,6 +1557,7 @@ panel.addEventListener('click', async e => {
     if (error) { $('cMsg').textContent = hibaSzoveg(error); b.disabled = false; return; }
     await refreshItem(it.id); await renderDetail(); panel.scrollTop = panel.scrollHeight;
   }
+  else if (act === 'uhTorol') { await uhTorol(); renderBeall(); }
   else if (act === 'helyiTorol' && it?.helyi) {
     await tar.torol('sor', +it.id.slice(6)).catch(() => {});
     sel = null; view = 'list'; await sorOlvas(); render();
@@ -1560,13 +1681,22 @@ $('oldalBtn').addEventListener('click', () => {
   render();
 });
 
+// telefonon az alsó lap (panel) magassága: a térkép forrásmegjelölése e fölé kerül (stilus.css: --lap)
+function lapMeret() {
+  const mw = document.querySelector('.mapw').getBoundingClientRect(), r = panel.getBoundingClientRect();
+  const lap = matchMedia('(max-width:760px)').matches && r.height && Math.abs(r.bottom - mw.bottom) < 6 ? Math.max(0, Math.round(mw.bottom - r.top)) : 0;
+  document.documentElement.style.setProperty('--lap', lap + 'px');
+}
+if ('ResizeObserver' in window) new ResizeObserver(lapMeret).observe(panel);
+addEventListener('resize', lapMeret);
+
 /* indulás */
 (async () => {
   const {data} = await sb.auth.getSession();
   user = data.session?.user || null;
   await loadProfil();
   await sorOlvas();
-  render(); load();
+  render(); load(); uhNezet();
 })();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

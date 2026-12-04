@@ -156,7 +156,7 @@ main.lapnyitva .oldalgomb{display:none}
 .utlepes{margin:0;padding-left:22px}
 .utlepes li{padding:5px 0;border-bottom:1px solid var(--line)}
 .utlepes li:last-child{border-bottom:0}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sr{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;margin:-1px!important;border:0!important;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .utcim{position:relative}
 .utcim input{width:100%;min-height:46px;padding:8px 14px;border-radius:23px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
 .utcim input:focus{outline:none;border-color:var(--acc)}
@@ -201,7 +201,7 @@ main.navigal .leaflet-control-zoom,main.navigal #holBtn{display:none}
 .menupont:disabled{opacity:.45;cursor:default}
 .menupont::before{width:26px;text-align:center;font-size:20px}
 .menupont.fiok::before{content:"👤"}.menupont.lista::before{content:"📋"}.menupont.telefon::before{content:"📱"}.menupont.adat::before{content:"🔒"}
-.menupont.uj{color:var(--acc)}.menupont.uj::before{content:"＋";font-weight:800}
+.menupont.uj{color:var(--acc)}.menupont.uj::before{content:"➕"}
 .menunyelv{padding:6px 12px}.menunyelv .utnyelv{margin:0;font-size:17px}
 /* avatarok */
 .avatar{flex:none;border-radius:50%;vertical-align:middle}
@@ -245,7 +245,11 @@ html.sotet .leaflet-container{background:#1a2026}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg);color:var(--ink)}
 .menupont.beall::before{content:"⚙️"}.menupont.visszaj::before{content:"💬"}
 .seg.temasel{grid-template-columns:repeat(3,1fr)!important}
-.seg.temasel button{padding:0 4px;font-size:15px}
+.seg.temasel button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 4px;font-size:14px;line-height:1.15;min-height:58px}
+.seg.temasel button span:first-child{font-size:19px;line-height:1}
+.jelolte span:empty{display:none}
+/* telefonon a térkép forrásmegjelölése az alsó lap fölött legyen, ne a lap szövegén (--lap: a lap magassága, app.js) */
+@media(max-width:760px){.leaflet-bottom{bottom:var(--lap,0px)}}
 .kapcs{display:flex;align-items:center;gap:10px;font-weight:700;min-height:44px;cursor:pointer}.kapcs input{width:22px;height:22px;accent-color:var(--acc);flex:none}.kapcs:has(input:disabled){opacity:.55;cursor:default}
 /* animált jelek */
 .sajatjel::before{content:"";position:absolute;inset:8px;border-radius:50%;background:rgba(29,107,255,.42);animation:jpulzus 2.2s ease-out infinite}
