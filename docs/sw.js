@@ -1,6 +1,6 @@
 // Gördülünk service worker: az alkalmazás vázát tárolja, hogy telepíthető legyen és gyorsan induljon.
 // A térképcsempéket és az adatbázist nem tárolja: azok mindig frissen jönnek a hálózatról.
-const CACHE = 'gordulo-v18';
+const CACHE = 'gordulo-v19';
 const SHELL = ['./', 'index.html', 'stilus.css', 'app.js', 'hatar.js', 'manifest.webmanifest', 'ikon.svg', 'ikon-192.png', 'ikon-512.png', 'adatvedelem.html'];
 
 self.addEventListener('install', e => {
@@ -18,4 +18,10 @@ self.addEventListener('fetch', e => {
     caches.open(CACHE).then(c => c.put(e.request, copy));
     return r;
   }).catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
+});
+
+// a navigációs értesítésre (telefonon vagy az órán) koppintva visszahozza az oldalt
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(l => l.length ? l[0].focus() : self.clients.openWindow('./')));
 });

@@ -417,10 +417,7 @@ async function frissitUt() {
 // burkolatú utat, és a felhasználók „Nem járható” jelöléseit is kikerüli.
 const VH_URL = 'https://valhalla1.openstreetmap.de/route';
 const UTMOD = {
-  baba: {nev: 'Babakocsival', jel: '👶', szin: '#1d2bd8'},
-  gyalog: {nev: 'Gyalog', jel: '🚶', szin: '#0b7a3e'},
-  bicikli: {nev: 'Biciklivel', jel: '🚲', szin: '#a3480e'},
-  auto: {nev: 'Autóval', jel: '🚗', szin: '#6b2fb3'}
+  baba: {nev: 'Babakocsival', jel: '👶', szin: '#1d2bd8'}
 };
 const utLayer = L.layerGroup().addTo(map);
 let ut = null, utKerSeq = 0;
@@ -431,7 +428,7 @@ function utPont(it) {
   return [c[1], c[0]];
 }
 function startUt(it) {
-  ut = {celId: it.id, cel: utPont(it), celNev: it.nev, mod: UTMOD[utModMentett] ? utModMentett : 'baba',
+  ut = {celId: it.id, cel: utPont(it), celNev: it.nev, mod: 'baba',
     start: ut?.start || null, startNev: ut?.startNev || '', valaszt: false, keres: false, hiba: '', ered: null};
   view = 'ut'; render(); panel.scrollTop = 0;
   if (ut.start) utTervez();
@@ -472,7 +469,7 @@ function vhKeres(mod, a, b, kerul, kerekes = true) {
     auto: ['auto', {}]
   }[mod];
   const q = {locations: [{lat: a[0], lon: a[1]}, {lat: b[0], lon: b[1]}], costing: c[0], costing_options: c[1],
-    directions_options: {language: 'hu-HU', units: 'kilometers'}};
+    directions_options: {language: NYELV[nyelv].vh, units: 'kilometers'}};
   if (kerul.length) q.exclude_locations = kerul;
   const ac = new AbortController(); setTimeout(() => ac.abort(), 20000);
   return fetch(VH_URL + '?json=' + encodeURIComponent(JSON.stringify(q)), {signal: ac.signal}).then(async r => {
@@ -519,19 +516,80 @@ async function utTervez() {
   map.fitBounds(L.latLngBounds(pts), {paddingTopLeft: [30, 30], paddingBottomRight: [30, telo ? Math.round(innerHeight * 0.36) + 20 : 30], maxZoom: 17});
   renderUt(); panel.scrollTop = 0;
 }
+// iPhone/iPad (az iPadOS asztali Safarinak adja ki magát, ezért az érintőképernyőt is nézzük)
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function helyHiba(err) {
+  if (!window.isSecureContext) return 'A helymeghatározás csak biztonságos (https://) oldalon működik.';
+  if (err && err.code === 1) return IOS
+    ? 'Az iPhone nem engedi a helymeghatározást. Kapcsold be: Beállítások › Adatvédelem és biztonság › Helymeghatározás – legyen bekapcsolva, és lejjebb a „Safari-webhelyek” legyen „Az app használata közben”. Ha ezen az oldalon korábban a „Tiltás”-t választottad: a Safari címsorában az „aA” (vagy ☰) › Webhelybeállítások › Helyzet › Engedélyezés. Addig írd be fent a címet.'
+    : 'A helymeghatározás nincs engedélyezve ennél az oldalnál. A böngésző címsorában a lakat ikonnál engedélyezheted. Addig írd be fent a címet.';
+  return 'Most nem sikerült meghatározni a helyed (gyenge jel vagy épületben vagy). Próbáld újra, vagy írd be fent a címet.';
+}
+// előbb pontos (GPS), ha az nem jön időben, akkor durvább (wifi/cella) hellyel
+function helyKer(ok, hiba) {
+  if (!navigator.geolocation) return hiba(null);
+  navigator.geolocation.getCurrentPosition(ok, e => {
+    if (e.code === 1) return hiba(e);
+    navigator.geolocation.getCurrentPosition(ok, hiba, {enableHighAccuracy: false, timeout: 20000, maximumAge: 300000});
+  }, {enableHighAccuracy: true, timeout: 12000, maximumAge: 30000});
+}
 function utSajatHely() {
-  if (!navigator.geolocation) { ut.hiba = 'Ez a böngésző nem tud helyet meghatározni. Jelöld ki a térképen, honnan indulsz.'; return renderUt(); }
   ut.keres = true; ut.hiba = ''; ut.valaszt = false; renderUt();
   const u = ut;
-  navigator.geolocation.getCurrentPosition(p => {
+  helyKer(p => {
     if (u !== ut) return;
     const h = [p.coords.latitude, p.coords.longitude];
-    if (!magyarE(h)) { u.keres = false; u.hiba = 'A helyed most nem Magyarországon van. Jelöld ki a térképen, honnan indulsz.'; return renderUt(); }
-    u.start = h; u.startNev = 'a helyedről'; utTervez();
-  }, () => {
+    if (!magyarE(h)) { u.keres = false; u.hiba = 'A helyed most nem Magyarországon van. Írd be fent, honnan indulsz.'; return renderUt(); }
+    u.start = h; u.startNev = 'a helyedről'; u.cimSzoveg = ''; utTervez();
+  }, e => {
     if (u !== ut) return;
-    u.keres = false; u.hiba = 'A helymeghatározás nem engedélyezett. Jelöld ki a térképen, honnan indulsz.'; renderUt();
-  }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 60000});
+    u.keres = false; u.hiba = helyHiba(e); renderUt();
+  });
+}
+// indulási cím beírása (Photon-kereső, mint a fejlécben)
+let utTalalat = [], utTalSeq = 0, utTalIdo = null;
+async function utCimKeres(q) {
+  const s = ++utTalSeq;
+  try {
+    const c = ut?.cel || [map.getCenter().lat, map.getCenter().lng];
+    const r = await fetch('https://photon.komoot.io/api/?limit=6&lang=default&bbox=16.1,45.7,22.95,48.6&lat=' + c[0].toFixed(3) + '&lon=' + c[1].toFixed(3) + '&q=' + encodeURIComponent(q));
+    const j = await r.json();
+    if (s !== utTalSeq) return null;
+    const latott = new Set();
+    utTalalat = (j.features || []).filter(f => { const k = talCim(f.properties), kk = k.fo + '|' + k.hol; if (!k.fo || latott.has(kk) || (f.properties.countrycode && f.properties.countrycode !== 'HU')) return false; latott.add(kk); return true; });
+  } catch (e) { if (s === utTalSeq) utTalalat = []; }
+  utTalMutat();
+  return utTalalat;
+}
+function utTalMutat() {
+  const l = $('utTal'); if (!l) return;
+  l.hidden = !utTalalat.length;
+  l.innerHTML = utTalalat.map((f, i) => { const c = talCim(f.properties); return `<li role="option" data-i="${i}"><b>${esc(c.fo)}</b>${c.hol ? `<small>${esc(c.hol)}</small>` : ''}</li>`; }).join('');
+}
+function utCimValaszt(f) {
+  const [lng, lat] = f.geometry.coordinates, c = talCim(f.properties);
+  utTalalat = [];
+  ut.start = [lat, lng]; ut.startNev = c.fo; ut.cimSzoveg = c.fo + (c.hol ? ', ' + c.hol : ''); utTervez();
+}
+function utCimKot() {
+  const inp = $('utCim'), l = $('utTal'); if (!inp) return;
+  inp.addEventListener('input', () => {
+    ut.cimSzoveg = inp.value; clearTimeout(utTalIdo);
+    const q = inp.value.trim();
+    if (q.length < 3) { utTalSeq++; utTalalat = []; utTalMutat(); return; }
+    utTalIdo = setTimeout(() => utCimKeres(q), 300);
+  });
+  $('utCimForm').addEventListener('submit', async e => {
+    e.preventDefault(); clearTimeout(utTalIdo);
+    const q = inp.value.trim(); if (!q) return;
+    const t = utTalalat.length ? utTalalat : await utCimKeres(q);
+    if (t && t[0]) { inp.blur(); utCimValaszt(t[0]); }
+    else { ut.hiba = 'Nem találtam ezt a címet: ' + q; renderUt(); }
+  });
+  l.addEventListener('mousedown', e => e.preventDefault());
+  l.addEventListener('click', e => { const li = e.target.closest('li'); if (li) { inp.blur(); utCimValaszt(utTalalat[+li.dataset.i]); } });
+  inp.addEventListener('blur', () => setTimeout(() => { utTalalat = []; utTalMutat(); }, 150));
+  $('utNyelv').addEventListener('change', e => { nyelv = e.target.value; try { localStorage.setItem('gordulo-nyelv', nyelv); } catch (x) {} if (ut.start) utTervez(); });
 }
 // A Valhalla magyar mondatai: „a(z) Fullánk utca utcára” → „a Fullánk utcára”
 const KOZTER = {utca: ['utcára', 'utcán'], 'út': ['útra', 'úton'], 'tér': ['térre', 'téren'], 'köz': ['közre', 'közön'], 'lejtő': ['lejtőre', 'lejtőn'],
@@ -555,15 +613,15 @@ function renderUt() {
   $('map').classList.toggle('add', u.valaszt);
   panel.classList.toggle('utkicsi', u.valaszt || !!e);
   panel.innerHTML = `<button type="button" class="back" data-act="utVissza">‹ Vissza: ${esc(u.celNev)}</button>
-  <h2>Odavezetés</h2><p class="sub">Cél: <b>${esc(u.celNev)}</b></p>
-  ${e ? `<div class="utossz"><big>${idoSzoveg(e.perc)}</big><span>${tavSzoveg(e.km)} · ${UTMOD[u.mod].nev.toLowerCase()}, ${esc(u.startNev)}</span></div>` : ''}
-  <h3>Mivel vagy?</h3>
-  <div class="seg utmod">${Object.entries(UTMOD).map(([k, m]) => `<button type="button" data-act="utMod" data-m="${k}" aria-pressed="${u.mod === k}"><span aria-hidden="true">${m.jel}</span> ${m.nev}</button>`).join('')}</div>
-  ${u.mod === 'baba' ? '<p class="small" style="margin-top:6px">Babakocsival olyan utat keresek, ahol nincs lépcső, nem túl meredek, jó a burkolat, és kikerülöm, amit mások „Nem járható”-nak jelöltek.</p>' : ''}
+  ${e ? `<div class="utossz"><div><big>${idoSzoveg(e.perc)}</big><span>${tavSzoveg(e.km)} · ${esc(u.startNev)} → ${esc(u.celNev)}</span></div><button type="button" class="btn pri nagygomb" data-act="navIndit">▶ Indítás</button></div>`
+    : `<h2>Odavezetés</h2><p class="sub">Cél: <b>${esc(u.celNev)}</b></p>`}
+  <p class="small" style="margin-top:6px">👶 Babakocsis útvonal: nincs rajta lépcső, nem túl meredek, jó a burkolat, és kikerülöm, amit mások „Nem járható”-nak jelöltek.</p>
   <h3>Honnan indulsz?</h3>
-  <div class="row"><button type="button" class="btn${u.start && u.startNev === 'a helyedről' ? ' pri' : ''}" data-act="utHol">📍 A helyemről</button>
-  <button type="button" class="btn${u.valaszt || (u.start && u.startNev !== 'a helyedről') ? ' pri' : ''}" data-act="utKijel">Kijelölöm a térképen</button></div>
-  ${u.valaszt ? '<p class="small">Koppints a térképen az indulás helyére.</p>' : ''}
+  <form class="utcim" id="utCimForm" role="search"><label class="sr" for="utCim">Indulási cím</label>
+    <input id="utCim" type="search" placeholder="Írd be a címet, pl. Váci utca 10, Budapest" value="${esc(u.cimSzoveg || '')}" autocomplete="off" enterkeyhint="search">
+    <ul id="utTal" class="talalatok" role="listbox" hidden></ul></form>
+  <div class="row" style="margin-top:8px"><button type="button" class="btn${u.start && u.startNev === 'a helyedről' ? ' pri' : ''}" data-act="utHol">📍 Ahol most vagyok</button></div>
+  <label class="small utnyelv">Útirány és hang nyelve: <select id="utNyelv">${Object.entries(NYELV).map(([k, v]) => `<option value="${k}"${k === nyelv ? ' selected' : ''}>${v.nev}</option>`).join('')}</select></label>
   ${u.keres ? '<p class="box">Útvonal keresése…</p>' : ''}
   ${u.hiba ? `<p class="msg">${esc(u.hiba)}</p>` : ''}
   ${e ? `${e.kizart ? `<p class="small">${e.kizart} „Nem járható” jelölt pontot kerültem ki.</p>` : ''}
@@ -572,6 +630,7 @@ function renderUt() {
     <h3>Merre menj?</h3><ol class="utlepes">${e.lepesek.map(m => `<li>${esc(magyarit(m.instruction))}${m.length ? ` <span class="small">(${tavSzoveg(m.length)})</span>` : ''}</li>`).join('')}</ol>
     <p class="small">Az útvonal az OpenStreetMap adataiból készül; a helyszínen mindig nézd meg, valóban járható-e. Ha nem, jelöld be, hogy más is tudjon róla.</p>
     <div class="row"><button type="button" class="btn" data-act="utTorol">Útvonal törlése</button></div>` : ''}`;
+  utCimKot();
 }
 function utZar(vissza) {
   utKerSeq++;
@@ -586,6 +645,188 @@ map.on('click', e => {
   if (!magyarE(p)) { ut.hiba = 'Csak Magyarországon belül tudok útvonalat tervezni.'; return renderUt(); }
   ut.valaszt = false; ut.start = p; ut.startNev = 'a térképről'; utTervez();
 });
+
+/* ---------- navigáció (mint egy GPS): követés, következő forduló, hang, újratervezés, óra ---------- */
+const NYELV = {
+  hu: {nev: 'Magyar', vh: 'hu-HU', tts: 'hu-HU', erk: 'Megérkeztél.', ujra: 'Letértél az útról, újratervezem.', indul: 'Indulás.', m: 'méter', km: 'kilométer', mulva: (t) => t + ' múlva'},
+  en: {nev: 'English', vh: 'en-US', tts: 'en-US', erk: 'You have arrived.', ujra: 'Off route, recalculating.', indul: 'Starting.', m: 'meters', km: 'kilometers', mulva: (t) => 'In ' + t},
+  de: {nev: 'Deutsch', vh: 'de-DE', tts: 'de-DE', erk: 'Sie haben Ihr Ziel erreicht.', ujra: 'Route wird neu berechnet.', indul: 'Los geht’s.', m: 'Metern', km: 'Kilometern', mulva: (t) => 'In ' + t},
+  fr: {nev: 'Français', vh: 'fr-FR', tts: 'fr-FR', erk: 'Vous êtes arrivé.', ujra: 'Nouvel itinéraire en cours de calcul.', indul: 'C’est parti.', m: 'mètres', km: 'kilomètres', mulva: (t) => 'Dans ' + t},
+  zh: {nev: '中文', vh: 'zh-CN', tts: 'zh-CN', erk: '您已到达目的地。', ujra: '已偏离路线，正在重新规划。', indul: '开始导航。', m: '米', km: '公里', mulva: (t) => t + '后'}
+};
+let nyelv = 'hu';
+try { const n = localStorage.getItem('gordulo-nyelv'); if (NYELV[n]) nyelv = n; } catch (e) {}
+// a Valhalla fordulótípusai → nyíl
+const NYIL = {1: '↑', 2: '↑', 3: '↑', 4: '🏁', 5: '🏁', 6: '🏁', 7: '↑', 8: '↑', 9: '↗', 10: '→', 11: '↘', 12: '↷', 13: '↶', 14: '↙', 15: '←', 16: '↖',
+  17: '↑', 18: '↗', 19: '↖', 20: '↗', 21: '↖', 22: '↑', 23: '↗', 24: '↖', 25: '↑', 26: '⟳', 27: '⟳'};
+let nav = null;
+const navSav = document.createElement('div');
+navSav.id = 'navSav'; navSav.className = 'navsav'; navSav.hidden = true;
+document.querySelector('.mapw').appendChild(navSav);
+
+function utSzoveg(m) { return nyelv === 'hu' ? magyarit(m.instruction) : m.instruction; }
+function navTav(m) { // kerekítve, a beszédhez és a kijelzéshez
+  const N = NYELV[nyelv];
+  if (m >= 1000) return (Math.round(m / 100) / 10).toString().replace('.', nyelv === 'en' || nyelv === 'zh' ? '.' : ',') + ' ' + (nyelv === 'zh' ? N.km : 'km');
+  const r = m > 300 ? 50 : m > 100 ? 20 : 10;
+  return Math.max(r, Math.round(m / r) * r) + ' ' + (nyelv === 'zh' ? N.m : 'm');
+}
+const PERC = {hu: 'perc', en: 'min', de: 'Min.', fr: 'min', zh: '分钟'};
+const navIdo = p => nyelv === 'hu' ? idoSzoveg(p) : (p >= 60 ? Math.floor(p / 60) + ' h ' : '') + (p % 60) + ' ' + PERC[nyelv];
+function beszel(sz) {
+  if (!nav || !nav.hang || !('speechSynthesis' in window) || !sz) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(sz);
+    u.lang = NYELV[nyelv].tts;
+    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.replace('_', '-').toLowerCase().startsWith(NYELV[nyelv].tts.slice(0, 2)));
+    if (v) u.voice = v;
+    u.rate = 1;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+// jelzés a telefonra → a párosított óra is mutatja (Wear OS; Apple Watch, ha az oldal a Főképernyőn van)
+async function oraJelez(cim, szoveg) {
+  if (!nav || !nav.ora || !('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    const o = {body: szoveg, tag: 'gordulo-nav', renotify: true, silent: false, vibrate: [120, 60, 120], icon: 'ikon-192.png', badge: 'ikon-192.png'};
+    if (reg) await reg.showNotification(cim, o); else new Notification(cim, o);
+  } catch (e) {}
+}
+// pont → a vonal legközelebbi pontja: [index, távolság m, a vonalon megtett út m]
+function vonalra(p, pts, kum, tol = 0) {
+  let best = [tol, Infinity, 0];
+  const k = Math.cos(p[0] * Math.PI / 180);
+  for (let i = Math.max(0, tol); i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const ax = (a[1] - p[1]) * k, ay = a[0] - p[0], bx = (b[1] - p[1]) * k, by = b[0] - p[0];
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+    const d = Math.hypot(ax + dx * t, ay + dy * t) * 111320;
+    if (d < best[1]) best = [i, d, kum[i] + (kum[i + 1] - kum[i]) * t];
+  }
+  return best;
+}
+function navElokeszit(e) {
+  const kum = [0];
+  for (let i = 1; i < e.pts.length; i++) kum.push(kum[i - 1] + tavM(e.pts[i - 1], e.pts[i]));
+  nav.pts = e.pts; nav.kum = kum; nav.lepesek = e.lepesek; nav.ido = e.perc * 60; nav.hossz = kum[kum.length - 1] || 1;
+  nav.idx = 0; nav.mondva = {}; nav.elozoI = 0; nav.letert = 0;
+}
+async function navIndit() {
+  if (!ut || !ut.ered) return;
+  // ha nem a saját helyéről tervezett (beírt cím), az első GPS-helytől újratervezünk
+  nav = {hang: true, ora: false, kovet: true, watch: null, zar: null, marker: null, ujraT: 0, uzenet: '', elsoUjra: ut.startNev !== 'a helyedről'};
+  try { nav.hang = localStorage.getItem('gordulo-hang') !== '0'; nav.ora = localStorage.getItem('gordulo-ora') === '1'; } catch (e) {}
+  navElokeszit(ut.ered);
+  document.querySelector('main').classList.add('navigal');
+  navSav.hidden = false;
+  try { nav.zar = await navigator.wakeLock?.request('screen'); } catch (e) {}   // ne aludjon el a képernyő
+  if ('speechSynthesis' in window) speechSynthesis.getVoices();
+  beszel(NYELV[nyelv].indul + ' ' + (ut.ered.lepesek[0] ? utSzoveg(ut.ered.lepesek[0]) : ''));
+  navRajz(null);
+  if (!navigator.geolocation) { nav.uzenet = helyHiba(null); return navRajz(null); }
+  nav.watch = navigator.geolocation.watchPosition(navHely, err => { if (nav) { nav.uzenet = helyHiba(err); navRajz(null); } },
+    {enableHighAccuracy: true, maximumAge: 2000, timeout: 20000});
+  setTimeout(() => map.invalidateSize(), 50);
+}
+function navLeallit() {
+  if (!nav) return;
+  if (nav.watch != null) navigator.geolocation.clearWatch(nav.watch);
+  try { nav.zar?.release(); } catch (e) {}
+  if (nav.marker) map.removeLayer(nav.marker);
+  try { speechSynthesis.cancel(); } catch (e) {}
+  nav = null;
+  navSav.hidden = true;
+  document.querySelector('main').classList.remove('navigal');
+  setTimeout(() => map.invalidateSize(), 50);
+  render();
+}
+async function navHely(pos) {
+  if (!nav) return;
+  const p = [pos.coords.latitude, pos.coords.longitude], pont = pos.coords.accuracy || 30;
+  nav.uzenet = '';
+  // a saját hely: kék pötty, irányjelzővel, ha van
+  const fej = pos.coords.heading;
+  const ikon = L.divIcon({className: 'navpotty', iconSize: [28, 28], iconAnchor: [14, 14],
+    html: `<div style="transform:rotate(${fej == null || isNaN(fej) ? 0 : fej}deg)">${fej == null || isNaN(fej) ? '' : '<i></i>'}</div>`});
+  if (!nav.marker) nav.marker = L.marker(p, {icon: ikon, interactive: false, zIndexOffset: 2000}).addTo(map);
+  else { nav.marker.setLatLng(p); nav.marker.setIcon(ikon); }
+  if (nav.kovet) map.setView(p, Math.max(map.getZoom(), 17), {animate: true});
+  // hol tartunk a vonalon? (csak előre keresünk, kis visszalépéssel)
+  const [i, d, megtett] = vonalra(p, nav.pts, nav.kum, Math.max(0, nav.elozoI - 5));
+  nav.elozoI = i;
+  if (nav.elsoUjra) { nav.elsoUjra = false; if (d > 40) { nav.ujraT = Date.now(); return navUjratervez(p, true); } }
+  const hatar = ut.mod === 'auto' ? 60 : 35;
+  if (d > hatar + Math.min(pont, 40)) nav.letert++; else nav.letert = 0;
+  if (nav.letert >= 3 && Date.now() - nav.ujraT > 15000) { nav.ujraT = Date.now(); nav.letert = 0; return navUjratervez(p); }
+  const hatra = nav.hossz - megtett;
+  if (hatra < 20 || tavM(p, ut.cel) < 20) {
+    beszel(NYELV[nyelv].erk); oraJelez('🏁 ' + ut.celNev, NYELV[nyelv].erk);
+    navRajz({kesz: true}); if (nav.watch != null) navigator.geolocation.clearWatch(nav.watch); nav.watch = null; return;
+  }
+  // a következő forduló: az első, amelyik a mostani pont után kezdődik
+  let k = nav.lepesek.findIndex(m => (m.begin_shape_index || 0) > i);
+  if (k < 0) k = nav.lepesek.length - 1;
+  const m = nav.lepesek[k], mig = Math.max(0, nav.kum[Math.min(m.begin_shape_index || 0, nav.kum.length - 1)] - megtett);
+  // bemondás: messzebbről egyszer („300 m múlva…”), közelről még egyszer
+  const kozel = ut.mod === 'auto' ? 80 : 25, tavol = ut.mod === 'auto' ? 500 : 120;
+  const szo = utSzoveg(m);
+  if (mig <= kozel && nav.mondva[k] !== 2) { nav.mondva[k] = 2; beszel(m.verbal_pre_transition_instruction && nyelv === 'hu' ? magyarit(m.verbal_pre_transition_instruction) : szo); oraJelez((NYIL[m.type] || '↑') + ' ' + navTav(mig), szo); if (navigator.vibrate) navigator.vibrate([150, 80, 150]); }
+  else if (mig <= tavol && mig > kozel * 2 && !nav.mondva[k]) { nav.mondva[k] = 1; beszel(NYELV[nyelv].mulva(navTav(mig)) + ': ' + szo); oraJelez((NYIL[m.type] || '↑') + ' ' + navTav(mig), szo); }
+  navRajz({m, mig, hatra, ido: Math.round(nav.ido * hatra / nav.hossz / 60)});
+}
+async function navUjratervez(p, csendes = false) {
+  if (!nav || !ut) return;
+  if (!csendes) beszel(NYELV[nyelv].ujra);
+  nav.uzenet = NYELV[nyelv].ujra; navRajz(nav.utolso || null);
+  ut.start = p; ut.startNev = 'a helyedről';
+  await utTervez();
+  if (nav && ut.ered) navElokeszit(ut.ered);
+}
+function navRajz(a) {
+  if (!nav) return;
+  if (a) nav.utolso = a;
+  const N = NYELV[nyelv];
+  let fo;
+  if (a && a.kesz) fo = `<div class="navnyil">🏁</div><div class="navszov"><b>${esc(N.erk)}</b><span>${esc(ut.celNev)}</span></div>`;
+  else if (a && a.m) fo = `<div class="navnyil">${NYIL[a.m.type] || '↑'}</div><div class="navszov"><b>${navTav(a.mig)}</b><span>${esc(utSzoveg(a.m))}</span></div>`;
+  else fo = `<div class="navnyil">⌖</div><div class="navszov"><b>${esc(nav.uzenet || 'Helymeghatározás…')}</b><span>${esc(ut.celNev)}</span></div>`;
+  navSav.innerHTML = `<div class="navfo">${fo}</div>
+  ${nav.uzenet && a ? `<p class="navuz">${esc(nav.uzenet)}</p>` : ''}
+  <div class="navalso"><span>${a && a.hatra != null ? navIdo(Math.max(1, a.ido)) + ' · ' + navTav(a.hatra) : UTMOD[ut.mod].jel + ' ' + UTMOD[ut.mod].nev}</span>
+    <button type="button" data-n="hang" aria-pressed="${nav.hang}" title="Hang">${nav.hang ? '🔊' : '🔇'}</button>
+    <button type="button" data-n="ora" aria-pressed="${nav.ora}" title="Jelzés az órára (értesítésként)">⌚</button>
+    <select data-n="nyelv" aria-label="Nyelv">${Object.entries(NYELV).map(([k, v]) => `<option value="${k}"${k === nyelv ? ' selected' : ''}>${v.nev}</option>`).join('')}</select>
+    ${nav.kovet ? '' : '<button type="button" data-n="kovet" title="Követés">⌖</button>'}
+    <button type="button" data-n="stop" class="navstop">Befejezés</button></div>`;
+}
+navSav.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-n]'); if (!b || !nav) return;
+  const n = b.dataset.n;
+  if (n === 'stop') navLeallit();
+  else if (n === 'hang') { nav.hang = !nav.hang; try { localStorage.setItem('gordulo-hang', nav.hang ? '1' : '0'); } catch (x) {} if (!nav.hang) speechSynthesis.cancel(); navRajz(null); }
+  else if (n === 'kovet') { nav.kovet = true; if (nav.marker) map.setView(nav.marker.getLatLng(), 18); navRajz(null); }
+  else if (n === 'ora') {
+    if (!nav.ora) {
+      if (!('Notification' in window)) { nav.uzenet = IOS ? 'iPhone-on az órára küldéshez tedd az oldalt a Főképernyőre (Megosztás › Főképernyőhöz adás), és onnan nyisd meg.' : 'Ez a böngésző nem tud értesítést küldeni.'; return navRajz(null); }
+      const eng = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (eng !== 'granted') { nav.uzenet = 'Az értesítések nincsenek engedélyezve, így az órára sem tudok jelezni.'; return navRajz(null); }
+      nav.ora = true; oraJelez('⌚ Gördülünk', 'Az órán is látod majd, merre kell fordulni.');
+    } else nav.ora = false;
+    try { localStorage.setItem('gordulo-ora', nav.ora ? '1' : '0'); } catch (x) {}
+    navRajz(null);
+  }
+});
+navSav.addEventListener('change', e => {
+  if (e.target.dataset.n !== 'nyelv') return;
+  nyelv = e.target.value;
+  try { localStorage.setItem('gordulo-nyelv', nyelv); } catch (x) {}
+  if (nav && ut && ut.start) { const p = nav.marker ? [nav.marker.getLatLng().lat, nav.marker.getLatLng().lng] : ut.start; navUjratervez(p); }
+});
+// ha a felhasználó elhúzza a térképet, a követés szünetel, amíg vissza nem kapcsolja
+map.on('dragstart', () => { if (nav && nav.kovet) { nav.kovet = false; navRajz(null); } });
 
 /* ---------- új jelölés ---------- */
 const ujDraft = () => ({t: 'pont', pts: [], wps: [], koveti: true, keres: false, utHiba: '', st: 'g', name: '', tags: [], note: '', blob: null, prev: ''});
@@ -758,6 +999,7 @@ panel.addEventListener('click', async e => {
   else if (act === 'utnyit' && it) startUt(it);
   else if (act === 'utMod' && ut) { ut.mod = b.dataset.m; try { localStorage.setItem('gordulo-utmod', ut.mod); } catch (e) {} utModMentett = ut.mod; if (ut.start) utTervez(); else renderUt(); }
   else if (act === 'utHol' && ut) utSajatHely();
+  else if (act === 'navIndit') navIndit();
   else if (act === 'utKijel' && ut) { ut.valaszt = true; ut.hiba = ''; render(); }
   else if (act === 'utTorol') { utLayer.clearLayers(); if (ut) { ut.ered = null; ut.start = null; ut.startNev = ''; } render(); }
   else if (act === 'utVissza') utZar(true);
