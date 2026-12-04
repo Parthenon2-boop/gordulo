@@ -6,7 +6,7 @@
 <title>Adatkezelési tájékoztató – Gördülünk</title>
 <link rel="icon" href="ikon.svg?v=2" type="image/svg+xml">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#12161a);--ink:light-dark(#16202a,#e9eef2);--mute:light-dark(#5b6671,#9aa6b1);--acc:light-dark(#1d2bd8,#7d87ff);--warn:light-dark(#fff4d6,#3a2f12)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12161a);--ink:light-dark(#16202a,#e9eef2);--mute:light-dark(#5b6671,#9aa6b1);--acc:light-dark(#1d2bd8,#7d87ff);--warn:light-dark(#fff4d6,#3a2f12);--line:light-dark(#d9dee3,#2c343c)}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,sans-serif}
 main{max-width:720px;margin:0 auto;padding:32px 20px 64px}
 h1{font-size:34px;line-height:1.1;margin:0 0 8px}
@@ -14,11 +14,19 @@ h2{font-size:20px;margin:28px 0 6px}
 a{color:var(--acc)}
 .warn{background:var(--warn);padding:12px 16px;border-radius:12px}
 .mute{color:var(--mute)}
+.fej{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fej select{min-height:38px;border-radius:19px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:15px}
+article[hidden]{display:none}
 </style>
 </head>
 <body>
 <main>
-<p><a href="./">‹ Vissza a térképhez</a></p>
+<div class="fej"><p><a href="./" id="vissza">‹ Vissza a térképhez</a></p>
+<label>🌐 <select id="nyelv" aria-label="Nyelv / Language">
+<option value="hu">Magyar</option><option value="en">English</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="zh">中文</option>
+</select></label></div>
+
+<article lang="hu" data-ny="hu" data-cim="Adatkezelési tájékoztató" data-vissza="‹ Vissza a térképhez">
 <h1>Adatkezelési tájékoztató</h1>
 <h2>Ki kezeli az adatokat?</h2>
 <p>A Gördülünk üzemeltetője és az adatok kezelője: <b>Erdélyi Bence Endre</b> (magánszemély), elérhetőség: <a href="mailto:suliinfo63@gmail.com"><b>suliinfo63@gmail.com</b></a>.</p>
@@ -30,9 +38,9 @@ a{color:var(--acc)}
 <ul>
 <li><b>Fiók:</b> e-mail-cím, jelszó (titkosítva, mi sem látjuk), megjelenő név.</li>
 <li><b>Amit feltöltesz:</b> jelölések helye, leírása, címkéi, fotói, értékelések, hozzászólások, jelentések.</li>
-<li><b>Technikai adatok:</b> a belépéshez szükséges munkamenet a böngésződben; a térkép utolsó helyzete a saját eszközödön.</li>
+<li><b>Technikai adatok:</b> a belépéshez szükséges munkamenet a böngésződben; a térkép utolsó helyzete, a választott nyelv és a navigáció beállításai (hang be/ki) a saját eszközödön.</li>
 </ul>
-<p>A helymeghatározást („Hol vagyok?” gomb) csak a te eszközöd használja a térkép odaállítására, a helyedet nem mentjük el.</p>
+<p>A helymeghatározást („Hol vagyok?”, „Ahol most vagyok”, navigáció) a te eszközöd használja a térkép odaállítására és az útvonalhoz; a helyedet nem mentjük el.</p>
 
 <h2>Ki láthatja?</h2>
 <p>A jelölések, fotók, értékelések és hozzászólások a megjelenő neveddel együtt <b>mindenki számára nyilvánosak</b>. Az e-mail-címedet más felhasználók nem látják.</p>
@@ -45,10 +53,174 @@ a{color:var(--acc)}
 
 <h2>Hol tároljuk?</h2>
 <p>Az adatbázis és a fotók a Supabase szolgáltatásnál, az Európai Unióban (Stockholm) lévő szerveren vannak. A térképet az OpenStreetMap szolgálja ki, a helykeresést (gépelés közbeni javaslatokkal) a komoot Photon szolgáltatása végzi OpenStreetMap-adatokból; ehhez csak a beírt keresőszót és a térkép közepének helyét kapja meg. Ha egy jelölésnek nem adsz nevet, a Photon a jelölés helyét kapja meg, hogy az utca vagy a hely nevéből nevet adjunk neki. Útszakasz rajzolásakor a térképen kijelölt pontokat a FOSSGIS útvonaltervezője (routing.openstreetmap.de) kapja meg, hogy a vonal az utat kövesse; ehhez más adatot nem küldünk.</p>
+<p>Útvonaltervezéskor („Vezess oda”) az indulási pontot (a beírt címet vagy – ha kéred – a helyedet), a célt és a kikerülendő „Nem járható” jelöléseket a FOSSGIS Valhalla útvonaltervezője (valhalla1.openstreetmap.de) kapja meg; navigálás közben, ha letérsz az útról, az aktuális helyedet is, hogy újratervezze az utat. Ezeket mi nem mentjük el.</p>
 
 <h2>Jogaid</h2>
 <p>Kérheted az adataidhoz való hozzáférést, helyesbítésüket, törlésüket, és panaszt tehetsz a Nemzeti Adatvédelmi és Információszabadság Hatóságnál (NAIH, naih.hu).</p>
-<p class="mute">Utolsó módosítás: 2026. december 3.</p>
+<p class="mute">Utolsó módosítás: 2026. december 4.</p>
+</article>
+
+<article lang="en" data-ny="en" data-cim="Privacy notice" data-vissza="‹ Back to the map" hidden>
+<h1>Privacy notice</h1>
+<p class="warn">This is a translation. In case of any difference, the <a href="?lang=hu">Hungarian version</a> prevails.</p>
+<h2>Who processes the data?</h2>
+<p>Gördülünk is operated, and the data is controlled, by <b>Bence Endre Erdélyi</b> (private individual), contact: <a href="mailto:suliinfo63@gmail.com"><b>suliinfo63@gmail.com</b></a>.</p>
+
+<h2>On what legal basis?</h2>
+<p>By signing up you consent to us processing the data listed below in order to run the map (GDPR Article 6(1)(a)). You can withdraw your consent at any time by asking for your account to be deleted.</p>
+
+<h2>What data do we store?</h2>
+<ul>
+<li><b>Account:</b> email address, password (encrypted, we cannot see it either), display name.</li>
+<li><b>What you upload:</b> the location, description, tags and photos of markers, ratings, comments, reports.</li>
+<li><b>Technical data:</b> the login session in your browser; the last map position, the chosen language and navigation settings (voice on/off) on your own device.</li>
+</ul>
+<p>Location (“Where am I?”, “My current location”, navigation) is used by your device to centre the map and for the route; we do not store your location.</p>
+
+<h2>Who can see it?</h2>
+<p>Markers, photos, ratings and comments are <b>public to everyone</b>, together with your display name. Other users cannot see your email address.</p>
+
+<h2>Photos</h2>
+<p>Only upload pictures you took yourself, in which <b>no people can be recognised</b> (especially children) and no licence plates can be read. The moderator removes such pictures.</p>
+
+<h2>What do we use it for, and for how long?</h2>
+<p>Only to run the community map. We keep your data for as long as your account exists. You can delete your own markers and comments at any time; you can ask for your account to be deleted at the email address above, in which case all data belonging to it is deleted.</p>
+
+<h2>Where is it stored?</h2>
+<p>The database and the photos are with the Supabase service, on a server in the European Union (Stockholm). The map is served by OpenStreetMap; place search (with suggestions while typing) is done by komoot’s Photon service from OpenStreetMap data, which only receives the search text and the position of the map centre. If you do not give a marker a name, Photon receives the marker’s location so we can name it after the street or place. When drawing a path section, the points selected on the map are sent to the FOSSGIS route planner (routing.openstreetmap.de) so the line follows the path; no other data is sent.</p>
+<p>When planning a route (“Take me there”), the starting point (the address you typed or, if you ask for it, your location), the destination and the “Not passable” markers to avoid are sent to the FOSSGIS Valhalla route planner (valhalla1.openstreetmap.de); during navigation, if you leave the route, your current location is also sent so the route can be recalculated. We do not store these.</p>
+
+<h2>Your rights</h2>
+<p>You can request access to, correction or deletion of your data, and you can lodge a complaint with the Hungarian National Authority for Data Protection and Freedom of Information (NAIH, naih.hu).</p>
+<p class="mute">Last updated: 4 December 2026</p>
+</article>
+
+<article lang="de" data-ny="de" data-cim="Datenschutzhinweis" data-vissza="‹ Zurück zur Karte" hidden>
+<h1>Datenschutzhinweis</h1>
+<p class="warn">Dies ist eine Übersetzung. Bei Abweichungen gilt die <a href="?lang=hu">ungarische Fassung</a>.</p>
+<h2>Wer verarbeitet die Daten?</h2>
+<p>Betreiber von Gördülünk und Verantwortlicher für die Daten: <b>Bence Endre Erdélyi</b> (Privatperson), Kontakt: <a href="mailto:suliinfo63@gmail.com"><b>suliinfo63@gmail.com</b></a>.</p>
+
+<h2>Auf welcher Rechtsgrundlage?</h2>
+<p>Mit der Registrierung willigst du ein, dass wir die unten aufgeführten Daten zum Betrieb der Karte verarbeiten (Art. 6 Abs. 1 lit. a DSGVO). Du kannst deine Einwilligung jederzeit widerrufen, indem du die Löschung deines Kontos verlangst.</p>
+
+<h2>Welche Daten speichern wir?</h2>
+<ul>
+<li><b>Konto:</b> E-Mail-Adresse, Passwort (verschlüsselt, auch wir sehen es nicht), Anzeigename.</li>
+<li><b>Was du hochlädst:</b> Ort, Beschreibung, Stichwörter und Fotos von Markierungen, Bewertungen, Kommentare, Meldungen.</li>
+<li><b>Technische Daten:</b> die Anmeldesitzung in deinem Browser; die letzte Kartenposition, die gewählte Sprache und die Navigationseinstellungen (Sprachausgabe an/aus) auf deinem eigenen Gerät.</li>
+</ul>
+<p>Die Standortbestimmung („Wo bin ich?“, „Mein Standort“, Navigation) nutzt dein Gerät, um die Karte auszurichten und für die Route; deinen Standort speichern wir nicht.</p>
+
+<h2>Wer kann sie sehen?</h2>
+<p>Markierungen, Fotos, Bewertungen und Kommentare sind zusammen mit deinem Anzeigenamen <b>für alle öffentlich</b>. Deine E-Mail-Adresse sehen andere Nutzer nicht.</p>
+
+<h2>Fotos</h2>
+<p>Lade nur Bilder hoch, die du selbst aufgenommen hast und auf denen <b>keine Personen erkennbar</b> (insbesondere Kinder) und keine Kennzeichen lesbar sind. Solche Bilder entfernt die Moderation.</p>
+
+<h2>Wofür und wie lange?</h2>
+<p>Ausschließlich für den Betrieb der Gemeinschaftskarte. Wir speichern deine Daten, solange dein Konto besteht. Deine eigenen Markierungen und Kommentare kannst du jederzeit löschen; die Löschung deines Kontos kannst du unter der obigen E-Mail-Adresse verlangen, dann werden alle zugehörigen Daten gelöscht.</p>
+
+<h2>Wo werden sie gespeichert?</h2>
+<p>Die Datenbank und die Fotos liegen beim Dienst Supabase auf einem Server in der Europäischen Union (Stockholm). Die Karte liefert OpenStreetMap; die Ortssuche (mit Vorschlägen beim Tippen) übernimmt der Dienst Photon von komoot mit OpenStreetMap-Daten, der nur den Suchbegriff und die Position der Kartenmitte erhält. Wenn du einer Markierung keinen Namen gibst, erhält Photon ihren Ort, damit wir sie nach der Straße oder dem Ort benennen können. Beim Zeichnen eines Wegabschnitts erhält der Routenplaner von FOSSGIS (routing.openstreetmap.de) die auf der Karte gewählten Punkte, damit die Linie dem Weg folgt; weitere Daten werden nicht gesendet.</p>
+<p>Bei der Routenplanung („Hinführen“) erhält der FOSSGIS-Routenplaner Valhalla (valhalla1.openstreetmap.de) den Startpunkt (die eingegebene Adresse oder – auf deinen Wunsch – deinen Standort), das Ziel und die zu umgehenden „Nicht befahrbar“-Markierungen; während der Navigation, wenn du von der Route abweichst, auch deinen aktuellen Standort, um die Route neu zu berechnen. Wir speichern diese Daten nicht.</p>
+
+<h2>Deine Rechte</h2>
+<p>Du kannst Auskunft über deine Daten sowie deren Berichtigung und Löschung verlangen und Beschwerde bei der ungarischen Datenschutzbehörde (NAIH, naih.hu) einlegen.</p>
+<p class="mute">Zuletzt geändert: 4. Dezember 2026</p>
+</article>
+
+<article lang="fr" data-ny="fr" data-cim="Politique de confidentialité" data-vissza="‹ Retour à la carte" hidden>
+<h1>Politique de confidentialité</h1>
+<p class="warn">Ceci est une traduction. En cas de divergence, la <a href="?lang=hu">version hongroise</a> fait foi.</p>
+<h2>Qui traite les données ?</h2>
+<p>Gördülünk est exploité, et les données sont traitées, par <b>Bence Endre Erdélyi</b> (personne physique), contact : <a href="mailto:suliinfo63@gmail.com"><b>suliinfo63@gmail.com</b></a>.</p>
+
+<h2>Sur quelle base juridique ?</h2>
+<p>En vous inscrivant, vous consentez à ce que nous traitions les données listées ci-dessous pour faire fonctionner la carte (RGPD, article 6, paragraphe 1, point a). Vous pouvez retirer votre consentement à tout moment en demandant la suppression de votre compte.</p>
+
+<h2>Quelles données conservons-nous ?</h2>
+<ul>
+<li><b>Compte :</b> adresse e-mail, mot de passe (chiffré, nous ne le voyons pas non plus), nom affiché.</li>
+<li><b>Ce que vous publiez :</b> emplacement, description, étiquettes et photos des repères, notes, commentaires, signalements.</li>
+<li><b>Données techniques :</b> la session de connexion dans votre navigateur ; la dernière position de la carte, la langue choisie et les réglages de navigation (voix activée ou non) sur votre propre appareil.</li>
+</ul>
+<p>La localisation (« Où suis-je ? », « Ma position », navigation) est utilisée par votre appareil pour centrer la carte et pour l’itinéraire ; nous n’enregistrons pas votre position.</p>
+
+<h2>Qui peut les voir ?</h2>
+<p>Les repères, photos, notes et commentaires sont <b>publics pour tous</b>, avec votre nom affiché. Les autres utilisateurs ne voient pas votre adresse e-mail.</p>
+
+<h2>Photos</h2>
+<p>Ne publiez que des images que vous avez prises vous-même, sur lesquelles <b>aucune personne n’est reconnaissable</b> (en particulier les enfants) et aucune plaque d’immatriculation n’est lisible. Le modérateur supprime ces images.</p>
+
+<h2>Pour quoi et combien de temps ?</h2>
+<p>Uniquement pour faire fonctionner la carte communautaire. Nous conservons vos données tant que votre compte existe. Vous pouvez supprimer vos repères et commentaires à tout moment ; vous pouvez demander la suppression de votre compte à l’adresse e-mail ci-dessus, et toutes les données qui y sont liées seront alors supprimées.</p>
+
+<h2>Où sont-elles stockées ?</h2>
+<p>La base de données et les photos sont hébergées par le service Supabase, sur un serveur situé dans l’Union européenne (Stockholm). La carte est fournie par OpenStreetMap ; la recherche de lieux (avec suggestions pendant la saisie) est assurée par le service Photon de komoot à partir des données OpenStreetMap, qui ne reçoit que le texte recherché et la position du centre de la carte. Si vous ne donnez pas de nom à un repère, Photon reçoit son emplacement afin que nous le nommions d’après la rue ou le lieu. Lors du tracé d’un tronçon, les points choisis sur la carte sont envoyés au calculateur d’itinéraire de FOSSGIS (routing.openstreetmap.de) pour que la ligne suive le chemin ; aucune autre donnée n’est envoyée.</p>
+<p>Lors du calcul d’un itinéraire (« M’y emmener »), le point de départ (l’adresse saisie ou, si vous le demandez, votre position), la destination et les repères « Impraticable » à éviter sont envoyés au calculateur d’itinéraire Valhalla de FOSSGIS (valhalla1.openstreetmap.de) ; pendant la navigation, si vous quittez l’itinéraire, votre position actuelle est aussi envoyée pour recalculer le trajet. Nous n’enregistrons pas ces données.</p>
+
+<h2>Vos droits</h2>
+<p>Vous pouvez demander l’accès à vos données, leur rectification ou leur suppression, et déposer une réclamation auprès de l’autorité hongroise de protection des données (NAIH, naih.hu).</p>
+<p class="mute">Dernière mise à jour : 4 décembre 2026</p>
+</article>
+
+<article lang="zh-Hans" data-ny="zh" data-cim="隐私声明" data-vissza="‹ 返回地图" hidden>
+<h1>隐私声明</h1>
+<p class="warn">本文为译文。如有出入，以<a href="?lang=hu">匈牙利语版本</a>为准。</p>
+<h2>谁处理这些数据？</h2>
+<p>Gördülünk 的运营者及数据控制者：<b>Erdélyi Bence Endre</b>（个人），联系方式：<a href="mailto:suliinfo63@gmail.com"><b>suliinfo63@gmail.com</b></a>。</p>
+
+<h2>法律依据是什么？</h2>
+<p>注册即表示你同意我们为运行地图而处理下列数据（《通用数据保护条例》（GDPR）第 6 条第 1 款 a 项）。你可以随时通过申请删除账户来撤回同意。</p>
+
+<h2>我们存储哪些数据？</h2>
+<ul>
+<li><b>账户：</b>电子邮箱、密码（已加密，我们也看不到）、显示名称。</li>
+<li><b>你上传的内容：</b>标记的位置、描述、标签和照片，评分、评论、举报。</li>
+<li><b>技术数据：</b>浏览器中的登录会话；你自己设备上保存的地图最后位置、所选语言和导航设置（语音开/关）。</li>
+</ul>
+<p>定位功能（“我在哪里？”“我当前的位置”、导航）由你的设备用于定位地图和规划路线；我们不会保存你的位置。</p>
+
+<h2>谁能看到？</h2>
+<p>标记、照片、评分和评论连同你的显示名称<b>对所有人公开</b>。其他用户看不到你的电子邮箱。</p>
+
+<h2>照片</h2>
+<p>请只上传你本人拍摄、且<b>无法辨认出任何人</b>（尤其是儿童）、无法看清车牌的照片。管理员会删除不符合要求的照片。</p>
+
+<h2>用途和保存期限</h2>
+<p>仅用于运行社区地图。只要你的账户存在，我们就会保存你的数据。你可以随时删除自己的标记和评论；也可以通过上述电子邮箱申请删除账户，届时与之相关的所有数据都会被删除。</p>
+
+<h2>存储在哪里？</h2>
+<p>数据库和照片存放在 Supabase 服务位于欧盟（斯德哥尔摩）的服务器上。地图由 OpenStreetMap 提供；地点搜索（含输入时的建议）由 komoot 的 Photon 服务基于 OpenStreetMap 数据完成，它只会收到搜索词和地图中心的位置。如果你没有为标记命名，Photon 会收到该标记的位置，以便我们用街道或地点名称为其命名。绘制路段时，在地图上选定的点会发送给 FOSSGIS 路线规划器（routing.openstreetmap.de），使线条沿道路走；不会发送其他数据。</p>
+<p>规划路线（“带我去”）时，出发点（你输入的地址，或在你要求时你的位置）、目的地以及需要避开的“无法通行”标记会发送给 FOSSGIS 的 Valhalla 路线规划器（valhalla1.openstreetmap.de）；导航过程中如果你偏离路线，你的当前位置也会被发送，以便重新规划路线。我们不会保存这些数据。</p>
+
+<h2>你的权利</h2>
+<p>你可以要求查阅、更正或删除你的数据，并可向匈牙利国家数据保护与信息自由管理局（NAIH，naih.hu）投诉。</p>
+<p class="mute">最后更新：2026 年 12 月 4 日</p>
+</article>
 </main>
+<script>
+// a nyelv: ?lang=xx, különben a térképen választott (gordulo-nyelv), különben a böngészőé
+(() => {
+  const VAN = ['hu', 'en', 'de', 'fr', 'zh'];
+  let ny = new URLSearchParams(location.search).get('lang');
+  if (!VAN.includes(ny)) { try { ny = localStorage.getItem('gordulo-nyelv'); } catch (e) {} }
+  if (!VAN.includes(ny)) ny = (navigator.languages || [navigator.language || 'hu']).map(l => String(l).slice(0, 2).toLowerCase()).find(l => VAN.includes(l)) || 'en';
+  const sel = document.getElementById('nyelv');
+  function mutat(n) {
+    let cikk;
+    document.querySelectorAll('article').forEach(a => { a.hidden = a.dataset.ny !== n; if (!a.hidden) cikk = a; });
+    document.documentElement.lang = cikk.lang;
+    document.title = cikk.dataset.cim + ' – Gördülünk';
+    document.getElementById('vissza').textContent = cikk.dataset.vissza;
+    sel.value = n;
+  }
+  sel.addEventListener('change', () => { try { localStorage.setItem('gordulo-nyelv', sel.value); } catch (e) {} mutat(sel.value); });
+  // a „magyar változat” link ne töltse újra az oldalt
+  document.addEventListener('click', e => { const a = e.target.closest('a[href="?lang=hu"]'); if (a) { e.preventDefault(); mutat('hu'); scrollTo(0, 0); } });
+  mutat(ny);
+})();
+</script>
 </body>
 </html>

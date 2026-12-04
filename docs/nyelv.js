@@ -156,7 +156,7 @@ const FORD = {
 'Legyél te az első: „+ Új jelölés”.': ['Be the first: “+ New marker”.', 'Sei die erste Person: „+ Neue Markierung“.', 'Soyez le premier : « + Nouveau repère ».', '成为第一个吧：“+ 新增标记”。'],
 'Lépj be, és legyél te az első!': ['Log in and be the first!', 'Melde dich an und sei die erste Person!', 'Connectez-vous et soyez le premier !', '登录并成为第一个吧！'],
 'Nagyíts rá egy településre, hogy lásd a jelöléseket.': ['Zoom in on a town to see the markers.', 'Zoome auf einen Ort, um die Markierungen zu sehen.', 'Zoomez sur une localité pour voir les repères.', '放大到某个城镇即可看到标记。'],
-'Adatkezelési tájékoztató': ['Privacy notice (Hungarian)', 'Datenschutzhinweis (ungarisch)', 'Politique de confidentialité (en hongrois)', '隐私声明（匈牙利语）'],
+'Adatkezelési tájékoztató': ['Privacy notice', 'Datenschutzhinweis', 'Politique de confidentialité', '隐私声明'],
 // ---- részletek
 'Vissza a listához': ['Back to the list', 'Zurück zur Liste', 'Retour à la liste', '返回列表'],
 'Vissza a térképhez': ['Back to the map', 'Zurück zur Karte', 'Retour à la carte', '返回地图'],
@@ -215,10 +215,10 @@ const FORD = {
 'Jelszó': ['Password', 'Passwort', 'Mot de passe', '密码'],
 '(legalább 6 karakter)': ['(at least 6 characters)', '(mindestens 6 Zeichen)', '(6 caractères min.)', '（至少 6 个字符）'],
 'Elolvastam és elfogadom az <a href="adatvedelem.html" target="_blank">adatkezelési tájékoztatót</a>.': [
-  'I have read and accept the <a href="adatvedelem.html" target="_blank">privacy notice</a> (in Hungarian).',
-  'Ich habe den <a href="adatvedelem.html" target="_blank">Datenschutzhinweis</a> (ungarisch) gelesen und akzeptiere ihn.',
-  'J’ai lu et j’accepte la <a href="adatvedelem.html" target="_blank">politique de confidentialité</a> (en hongrois).',
-  '我已阅读并同意<a href="adatvedelem.html" target="_blank">隐私声明</a>（匈牙利语）。'],
+  'I have read and accept the <a href="adatvedelem.html" target="_blank">privacy notice</a>.',
+  'Ich habe den <a href="adatvedelem.html" target="_blank">Datenschutzhinweis</a> gelesen und akzeptiere ihn.',
+  'J’ai lu et j’accepte la <a href="adatvedelem.html" target="_blank">politique de confidentialité</a>.',
+  '我已阅读并同意<a href="adatvedelem.html" target="_blank">隐私声明</a>。'],
 'Regisztrálok': ['Sign up', 'Registrieren', 'S’inscrire', '注册'],
 'Link küldése': ['Send link', 'Link senden', 'Envoyer le lien', '发送链接'],
 'Elfelejtettem a jelszavam': ['I forgot my password', 'Passwort vergessen', 'J’ai oublié mon mot de passe', '我忘记了密码'],
