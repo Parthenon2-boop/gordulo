@@ -822,9 +822,8 @@ async function navHely(pos) {
   // a saját hely: kék pötty, irányjelzővel, ha van
   const fej = pos.coords.heading;
   nav.fej = fej;
-  const ikon = jelIkon(jelNev, profil?.avatar, fej);
-  if (!nav.marker) nav.marker = L.marker(p, {icon: ikon, interactive: false, zIndexOffset: 2000}).addTo(map);
-  else { nav.marker.setLatLng(p); nav.marker.setIcon(ikon); }
+  if (!nav.marker) { nav.marker = L.marker(p, {icon: jelIkon(jelNev, profil?.avatar, fej), interactive: false, zIndexOffset: 2000}).addTo(map); nav.marker._jelKulcs = jelNev + '|' + (jelNev === 'avatar' ? profil?.avatar : ''); }
+  else { nav.marker.setLatLng(p); jelFrissit(nav.marker, jelNev, profil?.avatar, fej); }
   if (nav.kovet) map.setView(p, Math.max(map.getZoom(), 17), {animate: true});
   // hol tartunk a vonalon? (csak előre keresünk, kis visszalépéssel)
   const [i, d, megtett] = vonalra(p, nav.pts, nav.kum, Math.max(0, nav.elozoI - 5));
@@ -883,8 +882,8 @@ navSav.addEventListener('click', async e => {
   else if (n === 'jel') { nav.jelValaszt = !nav.jelValaszt; navRajz(null); }
   else if (n === 'jelv') {
     jelBeallit(b.dataset.j); nav.jelValaszt = false;
-    if (nav.marker) nav.marker.setIcon(jelIkon(jelNev, profil?.avatar, nav.fej));
-    if (holJel) holJel.setIcon(jelIkon(jelNev, profil?.avatar, null));
+    if (nav.marker) jelFrissit(nav.marker, jelNev, profil?.avatar, nav.fej);
+    if (holJel) jelFrissit(holJel, jelNev, profil?.avatar, null);
     navRajz(null);
   }
   else if (n === 'hang') { nav.hang = !nav.hang; try { localStorage.setItem('gordulo-hang', nav.hang ? '1' : '0'); } catch (x) {} if (!nav.hang) speechSynthesis.cancel(); navRajz(null); }
@@ -910,6 +909,34 @@ document.addEventListener('change', e => {
   else if (view === 'ut' && ut && ut.start) utTervez();
   else render();
 });
+/* ---------- stílus: világos, sötét vagy automatikus (a rendszer szerint) ---------- */
+const TEMAK = ['auto', 'vilagos', 'sotet'];
+let tema = 'auto';
+try { const m = localStorage.getItem('gordulo-tema'); if (TEMAK.includes(m)) tema = m; } catch (e) {}
+const sotetMQ = matchMedia('(prefers-color-scheme: dark)');
+function temaAlkalmaz() {
+  const de = document.documentElement;
+  if (tema === 'auto') delete de.dataset.tema; else de.dataset.tema = tema;
+  const sotet = tema === 'sotet' || (tema === 'auto' && sotetMQ.matches);
+  de.classList.toggle('sotet', sotet);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', sotet ? '#12161a' : '#1d2bd8');
+}
+sotetMQ.addEventListener?.('change', temaAlkalmaz);
+temaAlkalmaz();
+/* ---------- beállítások: stílus, nyelv, adatkezelés ---------- */
+function renderBeall() {
+  const g = (v, ikon, cim) => `<button type="button" data-act="tema" data-v="${v}" aria-pressed="${tema === v}">${ikon} ${t(cim)}</button>`;
+  panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a térképhez')}</button>
+  <h2>${t('Beállítások')}</h2>
+  <h3>${t('Stílus')}</h3>
+  <div class="seg temasel" role="group" aria-label="${t('Stílus')}">${g('vilagos', '☀️', 'Világos')}${g('sotet', '🌙', 'Sötét')}${g('auto', '🌓', 'Automatikus')}</div>
+  <p class="small">${t('Automatikus: a telefonod vagy a géped beállítását követi.')}</p>
+  <h3>${t('Nyelv')}</h3>
+  ${nyelvValaszto()}
+  <h3>${t('Adatkezelés')}</h3>
+  <p class="small">${t('Hogy milyen adatot tárolunk, miért és meddig, azt az adatkezelési tájékoztató írja le.')}</p>
+  <p><a class="btn" href="adatvedelem.html?lang=${nyelv}">🔒 ${t('Adatkezelési tájékoztató')}</a></p>`;
+}
 // a nyelvválasztó (a listában, a fiókban és az útvonalnál)
 function nyelvValaszto() {
   return `<label class="small utnyelv">🌐 <select data-n="nyelv" aria-label="${t('Nyelv')}">${Object.entries(NYELV).map(([k, v]) => `<option value="${k}"${k === nyelv ? ' selected' : ''}>${v.nev}</option>`).join('')}</select></label>`;
@@ -929,8 +956,7 @@ function feliratok() {
   $('menuZar').setAttribute('aria-label', t('Bezárás'));
   $('menuLista').textContent = t('Jelölések');
   $('menuTelefon').textContent = t('Telepítsd a telefonodra'); $('menuTelefon').hidden = appban;
-  $('menuAdat').textContent = t('Adatkezelési tájékoztató');
-  $('menuNyelv').innerHTML = nyelvValaszto();
+  $('menuBeall').textContent = t('Beállítások');
   document.querySelector('.legend').innerHTML = `<span><i style="background:var(--g)"></i>${t('Könnyen járható')}</span><span><i style="background:var(--y)"></i>${t('Nehézkes')}</span><span><i style="background:var(--r)"></i>${t('Nem járható')}</span><span><b class="jt"></b>${t('Helyek: játszótér, pelenkázó, szoptatóhely, lift')}</span>`;
 }
 feliratok();
@@ -1090,6 +1116,7 @@ panel.addEventListener('click', async e => {
   else if (act === 'mod') { view = 'mod'; render(); }
   else if (act === 'telefon') { view = 'telefon'; render(); panel.scrollTop = 0; }
   else if (act === 'pwa' && telepito) { telepito.prompt(); telepito = null; }
+  else if (act === 'tema') { tema = b.dataset.v; try { localStorage.setItem('gordulo-tema', tema); } catch (x) {} temaAlkalmaz(); render(); }
   else if (act === 'rate' && it && user) {
     const v = +b.dataset.v;
     const {error} = await sb.from('ertekelesek').upsert({jeloles: it.id, szerzo: user.id, csillag: v});
@@ -1196,6 +1223,7 @@ function render() {
   else if (view === 'mod') renderMod();
   else if (view === 'telefon') renderTelefon();
   else if (view === 'ut') renderUt();
+  else if (view === 'beall') renderBeall();
 }
 
 /* ---------- menü (☰, mint a Waze-ben) ---------- */
@@ -1218,6 +1246,7 @@ $('menuLista').addEventListener('click', () => {
   render(); panel.scrollTop = 0;
 });
 $('menuTelefon').addEventListener('click', () => { view = 'telefon'; render(); panel.scrollTop = 0; });
+$('menuBeall').addEventListener('click', () => { view = 'beall'; render(); panel.scrollTop = 0; });
 
 $('oldalBtn').addEventListener('click', () => {
   csukva = !document.querySelector('main').classList.contains('csukva');

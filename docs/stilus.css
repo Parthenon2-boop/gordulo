@@ -37,7 +37,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0}
 #map{position:absolute;inset:0;background:var(--soft)}
 #map.add{cursor:crosshair}
 #map.add .leaflet-interactive{cursor:crosshair}
-.hol{position:absolute;right:10px;top:84px;z-index:500;width:44px;height:44px;border-radius:10px;border:2px solid rgba(0,0,0,.2);background:#fff;color:#16202a;display:grid;place-items:center}
+.hol{position:absolute;right:10px;top:84px;z-index:500;width:44px;height:44px;border-radius:10px;border:2px solid color-mix(in srgb,var(--ink) 20%,transparent);background:var(--bg);color:var(--ink);display:grid;place-items:center}
 .legend{position:absolute;left:10px;bottom:22px;z-index:500;display:flex;flex-wrap:wrap;gap:4px 12px;background:color-mix(in srgb,var(--bg) 92%,transparent);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:13px;max-width:calc(100% - 20px)}
 .legend i,.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:5px}
 .hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:600;background:var(--acc);color:var(--accink);padding:8px 16px;border-radius:20px;font-weight:700;font-size:14px;max-width:calc(100% - 120px);text-align:center;display:none}
@@ -228,3 +228,46 @@ main.navigal .leaflet-control-zoom,main.navigal #holBtn{display:none}
 .navjelek small{font-size:12px;text-align:center;line-height:1.2}
 .navjelgomb span{width:30px;height:30px;display:block}
 .navalso .navjelgomb{padding:0 6px}
+
+/* stílus: világos / sötét / automatikus (Beállítások) */
+:root[data-tema=vilagos]{color-scheme:light}
+:root[data-tema=sotet]{color-scheme:dark}
+body{transition:background-color .25s,color .25s}
+html.sotet .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.88) saturate(.55)}
+html.sotet .leaflet-container{background:#1a2026}
+.leaflet-bar a,.leaflet-bar a:hover{background:var(--bg);color:var(--ink);border-bottom-color:var(--line)}
+.leaflet-bar{border-color:color-mix(in srgb,var(--ink) 20%,transparent)!important}
+.leaflet-control-attribution.leaflet-control{background:color-mix(in srgb,var(--bg) 82%,transparent);color:var(--mute)}
+.leaflet-control-attribution a{color:var(--acc)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg);color:var(--ink)}
+.menupont.beall::before{content:"⚙️"}
+.seg.temasel{grid-template-columns:repeat(3,1fr)!important}
+.seg.temasel button{padding:0 4px;font-size:15px}
+/* animált jelek */
+.sajatjel::before{content:"";position:absolute;inset:8px;border-radius:50%;background:rgba(29,107,255,.42);animation:jpulzus 2.2s ease-out infinite}
+.sajatjel.nyil{transition:transform .5s ease}
+.sajatjel.nyil>svg{position:relative}
+@keyframes jpulzus{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.75);opacity:0}}
+.jelk .kerek{transform-box:fill-box;transform-origin:center;animation:jforog .9s linear infinite}
+@keyframes jforog{to{transform:rotate(360deg)}}
+.jelk .rug{animation:jrug .45s ease-in-out infinite alternate}
+@keyframes jrug{to{transform:translateY(-1.2px)}}
+.jelk .lang{transform-box:fill-box;transform-origin:100% 50%;animation:jlang .16s ease-in-out infinite alternate}
+@keyframes jlang{from{transform:scaleX(.78);opacity:.8}to{transform:scaleX(1.08);opacity:1}}
+.jelk .lang2{transform-box:fill-box;transform-origin:50% 0;animation:jlang2 .14s ease-in-out infinite alternate}
+@keyframes jlang2{from{transform:scaleY(.7)}to{transform:scaleY(1.12)}}
+.jelk .csik{stroke-dasharray:4 3;animation:jcsik .4s linear infinite}
+@keyframes jcsik{to{stroke-dashoffset:7}}
+.jelk .lebeg{animation:jlebeg 1.3s ease-in-out infinite alternate}
+@keyframes jlebeg{from{transform:translateY(1px)}to{transform:translateY(-1.6px)}}
+.jelk .biccent{transform-box:fill-box;transform-origin:50% 100%;animation:jbic 2.4s ease-in-out infinite}
+@keyframes jbic{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+.jelk .pislog{transform-box:fill-box;transform-origin:center;animation:jpis 3.6s infinite}
+@keyframes jpis{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.jelk .ring{transform-box:fill-box;transform-origin:50% 100%;animation:jring 1.8s ease-in-out infinite}
+@keyframes jring{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg) translateY(-1.5px)}}
+.jelk .hullam{animation:jhul 1.8s ease-in-out infinite}
+@keyframes jhul{0%,100%{transform:translateX(0)}50%{transform:translateX(-3px)}}
+.sajatkep.av{animation:jlel 1.6s ease-in-out infinite alternate}
+@keyframes jlel{to{transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){.jelk *,.sajatjel::before,.sajatkep.av{animation:none!important}.sajatjel.nyil{transition:none}}

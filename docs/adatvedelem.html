@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Adatkezelési tájékoztató – Gördülünk</title>
 <link rel="icon" href="ikon.svg?v=2" type="image/svg+xml">
+<script>try{var m=localStorage.getItem('gordulo-tema');if(m==='vilagos'||m==='sotet')document.documentElement.dataset.tema=m;if(m==='sotet'||(m!=='vilagos'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.className+=' sotet'}catch(e){}</script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#12161a);--ink:light-dark(#16202a,#e9eef2);--mute:light-dark(#5b6671,#9aa6b1);--acc:light-dark(#1d2bd8,#7d87ff);--warn:light-dark(#fff4d6,#3a2f12);--line:light-dark(#d9dee3,#2c343c)}
+:root{color-scheme:light dark}:root[data-tema=vilagos]{color-scheme:light}:root[data-tema=sotet]{color-scheme:dark}:root{--bg:light-dark(#fff,#12161a);--ink:light-dark(#16202a,#e9eef2);--mute:light-dark(#5b6671,#9aa6b1);--acc:light-dark(#1d2bd8,#7d87ff);--warn:light-dark(#fff4d6,#3a2f12);--line:light-dark(#d9dee3,#2c343c)}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,sans-serif}
 main{max-width:720px;margin:0 auto;padding:32px 20px 64px}
 h1{font-size:34px;line-height:1.1;margin:0 0 8px}
