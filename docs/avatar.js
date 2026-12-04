@@ -28,6 +28,8 @@ const avKod = k => {
 const avSzoveg = t => t.map(x => x.toString(36)).join('');
 const avVeletlen = () => avSzoveg(AV_DB.map((n, i) => i === 6 ? (Math.random() < .7 ? 0 : 1 + Math.floor(Math.random() * (n - 1))) : Math.floor(Math.random() * n)));
 
+// két szín keveréke (x = 0…1), az árnyékoláshoz és a fényekhez
+const avKever = (a, b, x) => { const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * x).toString(16).padStart(2, '0')).join(''); };
 function avatarSvg(kod, meret = 40) {
   const t = avKod(kod);
   if (!t) return '';
@@ -55,23 +57,29 @@ function avatarSvg(kod, meret = 40) {
     `<path d="M19 30 C17 14 47 14 45 30 C45 26 43 24 41 24 L39.5 27 L37 24 L34.5 27.5 L32 24 L29.5 27.5 L27 24 L24.5 27 L23 24 C21 24 19 26 19 30Z" fill="${hc}"/>`,
     RIDS, HOSSZU
   ][h];
-  const SZEM = '<ellipse cx="27" cy="31" rx="1.7" ry="2.1" fill="#1f2430"/><circle cx="27.6" cy="30.2" r=".55" fill="#fff"/><ellipse cx="37" cy="31" rx="1.7" ry="2.1" fill="#1f2430"/><circle cx="37.6" cy="30.2" r=".55" fill="#fff"/>';
+  const hajF = x => x.split(`fill="${hc}"`).join(`fill="url(#avh${hs})"`);
+  const irisz = ['#5b3a1e', '#3d6b8f', '#4f7a3a', '#6b4a2b'][(bb + hs) % 4];
+  const ajak = avKever(bor, '#b8424f', .5), ajakS = avKever(bor, '#5a1f1a', .7);
+  const SZEM1 = x => `<ellipse cx="${x}" cy="31" rx="2.75" ry="2" fill="#fff"/><circle cx="${x}" cy="31.1" r="1.6" fill="${irisz}"/><circle cx="${x}" cy="31.1" r=".8" fill="#141414"/><circle cx="${x + .6}" cy="30.4" r=".5" fill="#fff"/><path d="M${x - 3} 30.7 Q${x} 28.2 ${x + 3} 30.7" stroke="#1f2430" stroke-width="1" fill="none" stroke-linecap="round"/>`;
+  const CSUKOTT = x => `<path d="M${x - 2.6} 31.3 Q${x} 33.2 ${x + 2.6} 31.3" stroke="#1f2430" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
   const szem = sz === 2
-    ? '<ellipse cx="27" cy="31" rx="1.7" ry="2.1" fill="#1f2430"/><circle cx="27.6" cy="30.2" r=".55" fill="#fff"/><path d="M34.5 31.5 Q37 29.5 39.5 31.5" stroke="#1f2430" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
+    ? SZEM1(27) + CSUKOTT(37)
     : sz === 6
       ? '<g fill="#e8264d"><path d="M27 34 C23.5 31.5 23.8 28.8 25.6 28.5 C26.4 28.4 27 29 27 29.6 C27 29 27.6 28.4 28.4 28.5 C30.2 28.8 30.5 31.5 27 34Z"/><path d="M37 34 C33.5 31.5 33.8 28.8 35.6 28.5 C36.4 28.4 37 29 37 29.6 C37 29 37.6 28.4 38.4 28.5 C40.2 28.8 40.5 31.5 37 34Z"/></g>'
       : sz === 7
-        ? '<path d="M24.5 31.5 Q27 29 29.5 31.5 M34.5 31.5 Q37 29 39.5 31.5" stroke="#1f2430" stroke-width="1.7" fill="none" stroke-linecap="round"/>'
-        : SZEM;
-  const MOSOLY = '<path d="M27.5 37.5 Q32 41.5 36.5 37.5" stroke="#6b2f22" stroke-width="1.8" fill="none" stroke-linecap="round"/>';
+        ? `<path d="M24.5 31.6 Q27 29.2 29.5 31.6 M34.5 31.6 Q37 29.2 39.5 31.6" stroke="#1f2430" stroke-width="1.5" fill="none" stroke-linecap="round"/>`
+        : SZEM1(27) + SZEM1(37);
+  const ALSO = `<path d="M30.2 40.3 Q32 41.1 33.8 40.3" stroke="${ajak}" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".7"/>`;
+  const MOSOLY = `<path d="M27.6 37.5 Q32 41.2 36.4 37.5" stroke="${ajakS}" stroke-width="1.6" fill="none" stroke-linecap="round"/>` + ALSO;
+  const NYITOTT = `<path d="M26.6 36.6 Q32 44.2 37.4 36.6 Q32 38 26.6 36.6Z" fill="#6e2420" stroke="${ajak}" stroke-width="1"/><path d="M28.6 37.4 Q32 38.4 35.4 37.4 L35 38.6 Q32 39.4 29 38.6Z" fill="#fff"/>`;
   const szaj = [
     MOSOLY,
-    '<path d="M26.5 36.5 Q32 44 37.5 36.5Z" fill="#7a2a1e"/><path d="M28.5 37.2 H35.5" stroke="#fff" stroke-width="1.4"/>',
-    '<path d="M28 37.5 Q32.5 41 36.5 37" stroke="#6b2f22" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
-    '<ellipse cx="32" cy="38.5" rx="2.2" ry="2.6" fill="#7a2a1e"/>',
-    '<path d="M30 38.6 Q32 44.5 34 38.6Z" fill="#ff6b8b"/>' + MOSOLY,
-    '<path d="M28 38.6 Q33 39.6 37.2 36.4" stroke="#6b2f22" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
-    '<path d="M26.5 36.5 Q32 44 37.5 36.5Z" fill="#7a2a1e"/>',
+    NYITOTT + `<path d="M29.8 41.4 Q32 42.6 34.2 41.4" stroke="#ff8a8a" stroke-width="1.2" fill="none" stroke-linecap="round" opacity=".8"/>`,
+    `<path d="M28 37.6 Q32.5 40.8 36.5 37.1" stroke="${ajakS}" stroke-width="1.6" fill="none" stroke-linecap="round"/>` + ALSO,
+    `<ellipse cx="32" cy="38.6" rx="2.1" ry="2.5" fill="#6e2420" stroke="${ajak}" stroke-width="1"/>`,
+    `<path d="M30 38.8 Q32 44.5 34 38.8Z" fill="#ff6b8b"/><path d="M27.6 37.5 Q32 41 36.4 37.5" stroke="${ajakS}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+    `<path d="M28 38.7 Q33 39.6 37.2 36.5" stroke="${ajakS}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+    NYITOTT,
     MOSOLY
   ][sz];
   const BAJUSZ = `<path d="M26 36.2 C28.5 34 31 35 32 36 C33 35 35.5 34 38 36.2 C36 37.6 33.5 37.4 32 36.8 C30.5 37.4 28 37.6 26 36.2Z" fill="${hc}"/>`;
@@ -100,16 +108,29 @@ function avatarSvg(kod, meret = 40) {
     '<g fill="#fff" stroke="#e0d6d6" stroke-width="1"><ellipse cx="25" cy="7" rx="3.6" ry="10"/><ellipse cx="39" cy="7" rx="3.6" ry="10"/></g><g fill="#ffb3c7"><ellipse cx="25" cy="8" rx="1.6" ry="7"/><ellipse cx="39" cy="8" rx="1.6" ry="7"/></g>'
   ][k];
   const pc = AV.polo[po], dy = sz === 3 ? -1.4 : 0;
-  const szemold = `<path d="M24.2 ${26.8 + dy} Q27 ${25.3 + dy} 29.6 ${26.5 + dy} M34.4 ${26.5 + dy} Q37 ${25.3 + dy} 39.8 ${26.8 + dy}" stroke="${h === 0 && hs > 4 ? '#5c3a21' : hc}" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".85"/>`;
-  return `<svg class="avatar" width="${meret}" height="${meret}" viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="avk${meret}"><circle cx="32" cy="32" r="32"/></clipPath><radialGradient id="avfeny" cx=".28" cy=".18" r=".95"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".65" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><g clip-path="url(#avk${meret})">
-<rect width="64" height="64" fill="${bg}"/><rect width="64" height="64" fill="url(#avfeny)"/>${hatul}
-<path d="M10 66 C11 53.5 20 48.6 32 48.6 C44 48.6 53 53.5 54 66Z" fill="${pc}"/>
-<path d="M27.6 40 H36.4 V48 C36.4 51.4 27.6 51.4 27.6 48Z" fill="${bor}"/><path d="M27.6 42.2 Q32 46.6 36.4 42.2 V45 Q32 48.2 27.6 45Z" fill="#000" opacity=".12"/>
-<path d="M25.4 49 Q32 54.6 38.6 49" stroke="#000" stroke-opacity=".13" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-<ellipse cx="19.8" cy="32" rx="2.6" ry="3.3" fill="${bor}"/><ellipse cx="44.2" cy="32" rx="2.6" ry="3.3" fill="${bor}"/>
-<ellipse cx="32" cy="30.5" rx="12.6" ry="14.2" fill="${bor}"/>
-<circle cx="24" cy="36" r="2.3" fill="#ff6b6b" opacity=".18"/><circle cx="40" cy="36" r="2.3" fill="#ff6b6b" opacity=".18"/>
-${szakall}${elol}${szem}${szemold}<path d="M31.3 33.4 Q32.2 35 33.3 34" stroke="#000" stroke-opacity=".2" stroke-width="1.2" fill="none" stroke-linecap="round"/>${szaj}${kieg}</g></svg>`;
+  const szoszin = h === 0 && hs > 4 ? '#5c3a21' : avKever(hc, '#000000', .15);
+  const szemold = `<path d="M23.9 ${27.1 + dy} Q26.8 ${25 + dy} 29.8 ${26.4 + dy} L29.7 ${27.2 + dy} Q26.8 ${26.2 + dy} 24.1 ${27.7 + dy}Z M34.2 ${26.4 + dy} Q37.2 ${25 + dy} 40.1 ${27.1 + dy} L39.9 ${27.7 + dy} Q37.2 ${26.2 + dy} 34.3 ${27.2 + dy}Z" fill="${szoszin}" stroke="${szoszin}" stroke-width=".6" stroke-linejoin="round"/>`;
+  const FEJ = 'M19.4 29.5 C19.4 19.5 25 15.8 32 15.8 C39 15.8 44.6 19.5 44.6 29.5 C44.6 38.6 39.4 45.4 32 45.4 C24.6 45.4 19.4 38.6 19.4 29.5Z';
+  const arny = avKever(bor, '#3b1d10', .28);
+  return `<svg class="avatar" width="${meret}" height="${meret}" viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="avk${meret}"><circle cx="32" cy="32" r="32"/></clipPath>
+<radialGradient id="avfeny" cx=".28" cy=".18" r=".95"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".7" stop-color="#fff" stop-opacity=".08"/></radialGradient>
+<radialGradient id="avb${bb}" cx=".42" cy=".36" r=".72"><stop offset="0" stop-color="${avKever(bor, '#ffffff', .22)}"/><stop offset=".62" stop-color="${bor}"/><stop offset="1" stop-color="${arny}"/></radialGradient>
+<linearGradient id="avh${hs}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${avKever(hc, '#ffffff', .2)}"/><stop offset=".55" stop-color="${hc}"/><stop offset="1" stop-color="${avKever(hc, '#000000', .3)}"/></linearGradient>
+<linearGradient id="avp${po}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${avKever(pc, '#ffffff', .12)}"/><stop offset="1" stop-color="${avKever(pc, '#000000', .25)}"/></linearGradient>
+<filter id="avmatrica" x="-15%" y="-15%" width="130%" height="130%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.3" result="v"/><feFlood flood-color="#fff"/><feComposite in2="v" operator="in" result="kontur"/><feGaussianBlur in="v" stdDeviation="1.4"/><feOffset dy="1.3"/><feComponentTransfer result="arnyek"><feFuncA type="linear" slope=".4"/></feComponentTransfer><feMerge><feMergeNode in="arnyek"/><feMergeNode in="kontur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<g clip-path="url(#avk${meret})"><rect width="64" height="64" fill="${bg}"/><rect width="64" height="64" fill="url(#avfeny)"/>
+<g filter="url(#avmatrica)">${hajF(hatul)}
+<path d="M10 66 C11 53.5 20 48.6 32 48.6 C44 48.6 53 53.5 54 66Z" fill="url(#avp${po})"/>
+<path d="M19 60 Q20.5 55.5 23 54 M45 60 Q43.5 55.5 41 54" stroke="#000" stroke-opacity=".12" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+<path d="M27.6 40 H36.4 V48 C36.4 51.4 27.6 51.4 27.6 48Z" fill="${bor}"/><path d="M27.6 41.6 Q32 47 36.4 41.6 V45.2 Q32 48.6 27.6 45.2Z" fill="${arny}" opacity=".55"/>
+<path d="M25.4 49 Q32 54.6 38.6 49" stroke="#000" stroke-opacity=".15" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<ellipse cx="19.9" cy="31.6" rx="2.6" ry="3.4" fill="${bor}"/><ellipse cx="44.1" cy="31.6" rx="2.6" ry="3.4" fill="${bor}"/>
+<path d="M20.4 30 Q19.2 31.6 20.4 33.4 M43.6 30 Q44.8 31.6 43.6 33.4" stroke="${arny}" stroke-width="1" fill="none" stroke-linecap="round"/>
+<path d="${FEJ}" fill="url(#avb${bb})"/>
+<circle cx="24.2" cy="36" r="2.6" fill="#ff6b6b" opacity=".16"/><circle cx="39.8" cy="36" r="2.6" fill="#ff6b6b" opacity=".16"/>
+${szakall}${hajF(elol)}${szem}${szemold}
+<path d="M32.4 29.6 Q33.6 33.4 33.1 34.4" stroke="${arny}" stroke-width="1" fill="none" stroke-linecap="round" opacity=".8"/><path d="M30.4 34.6 Q31.2 35.4 32 35 Q32.8 35.4 33.6 34.6" stroke="${arny}" stroke-width=".9" fill="none" stroke-linecap="round"/><ellipse cx="31.6" cy="32.6" rx=".7" ry="1.3" fill="#fff" opacity=".25"/>
+${szaj}${kieg}</g></g></svg>`;
 }
 
 /* ---------- a saját hely jele a térképen (navigációkor és a „Hol vagyok?” gombnál) ---------- */

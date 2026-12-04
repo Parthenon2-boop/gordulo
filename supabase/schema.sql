@@ -207,3 +207,28 @@ grant update (avatar) on public.profiles to authenticated;
 -- 2026-12-05: bővített avatar, 8 jegyű kód (+ szakáll, póló); a régi 6 jegyű kódok is érvényesek
 alter table public.profiles drop constraint if exists profiles_avatar_check;
 alter table public.profiles add constraint profiles_avatar_check check (avatar is null or avatar ~ '^[0-9a-z]{6}([0-9a-z]{2})?$');
+
+-- 2026-12-05: visszajelzések (javaslat, hiba, egyéb): bárki beküldheti, csak a moderátor olvassa és zárja le
+create table if not exists public.visszajelzesek (
+  id bigint generated always as identity primary key,
+  letrehozva timestamptz not null default now(),
+  tipus text not null check (tipus in ('javaslat', 'hiba', 'egyeb')),
+  uzenet text not null check (char_length(uzenet) between 3 and 3000),
+  email text check (email is null or (char_length(email) <= 200 and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$')),
+  user_id uuid default auth.uid() references auth.users(id) on delete set null,
+  nyelv text check (char_length(nyelv) <= 5),
+  oldal text check (char_length(oldal) <= 300),
+  kesz boolean not null default false
+);
+alter table public.visszajelzesek enable row level security;
+drop policy if exists vj_beir on public.visszajelzesek;
+create policy vj_beir on public.visszajelzesek for insert to anon, authenticated with check (not kesz and (user_id is null or user_id = auth.uid()));
+drop policy if exists vj_mod_olvas on public.visszajelzesek;
+create policy vj_mod_olvas on public.visszajelzesek for select to authenticated using (public.moderator_e());
+drop policy if exists vj_mod_ir on public.visszajelzesek;
+create policy vj_mod_ir on public.visszajelzesek for update to authenticated using (public.moderator_e()) with check (public.moderator_e());
+revoke all on public.visszajelzesek from anon, authenticated;
+grant insert (tipus, uzenet, email, nyelv, oldal) on public.visszajelzesek to anon, authenticated;
+grant select on public.visszajelzesek to authenticated;
+grant update (kesz) on public.visszajelzesek to authenticated;
+

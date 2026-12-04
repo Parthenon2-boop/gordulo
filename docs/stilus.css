@@ -240,7 +240,7 @@ html.sotet .leaflet-container{background:#1a2026}
 .leaflet-control-attribution.leaflet-control{background:color-mix(in srgb,var(--bg) 82%,transparent);color:var(--mute)}
 .leaflet-control-attribution a{color:var(--acc)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg);color:var(--ink)}
-.menupont.beall::before{content:"⚙️"}
+.menupont.beall::before{content:"⚙️"}.menupont.visszaj::before{content:"💬"}
 .seg.temasel{grid-template-columns:repeat(3,1fr)!important}
 .seg.temasel button{padding:0 4px;font-size:15px}
 /* animált jelek */

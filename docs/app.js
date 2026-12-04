@@ -923,6 +923,41 @@ function temaAlkalmaz() {
 }
 sotetMQ.addEventListener?.('change', temaAlkalmaz);
 temaAlkalmaz();
+/* ---------- visszajelzés: javaslat, hiba, bármi (a moderátor a Jelentések oldalon olvassa) ---------- */
+let vjTipus = 'javaslat', vjKuldve = false;
+const VJ_TIPUS = {javaslat: ['💡', 'Javaslat'], hiba: ['🐞', 'Hiba'], egyeb: ['💬', 'Egyéb']};
+function renderVissza() {
+  const vissza = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a térképhez')}</button>`;
+  if (vjKuldve) {
+    panel.innerHTML = `${vissza}<h2>${t('Köszönjük!')}</h2><p class="sub">${t('Megkaptuk az üzenetedet. Minden visszajelzést elolvasunk.')}</p>
+    <p><button type="button" class="btn" data-act="vjUj">${t('Új üzenet')}</button></p>`;
+    return;
+  }
+  panel.innerHTML = `${vissza}<h2>${t('Visszajelzés')}</h2>
+  <p class="sub">${t('Ötleted van, hibát találtál, vagy csak írnál nekünk? Minden üzenetet elolvasunk.')}</p>
+  <form id="vjF">
+    <span class="f">${t('Miről szól?')}</span>
+    <div class="seg temasel" role="group" aria-label="${t('Miről szól?')}">${Object.entries(VJ_TIPUS).map(([k, [ikon, cim]]) => `<button type="button" data-act="vjTip" data-v="${k}" aria-pressed="${vjTipus === k}">${ikon} ${t(cim)}</button>`).join('')}</div>
+    <label class="f" for="vjSz">${t('Üzenet')}</label>
+    <textarea id="vjSz" required minlength="3" maxlength="3000" placeholder="${t(vjTipus === 'hiba' ? 'Mi történt, és hol? (Milyen telefonon vagy böngészőben?)' : 'Írd ide…')}"></textarea>
+    ${user ? '' : `<label class="f" for="vjEm">${t('E-mail-cím, ha választ szeretnél (nem kötelező)')}</label><input type="email" id="vjEm" maxlength="200" autocomplete="email">`}
+    <input type="text" id="vjCsapda" class="sr" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p class="small">${t('Az üzenetet és a megadott e-mail-címet csak a visszajelzés feldolgozásához használjuk.')} <a href="adatvedelem.html?lang=${nyelv}">${t('Adatkezelési tájékoztató')}</a></p>
+    <div class="row"><button type="submit" class="btn pri">${t('Küldés')}</button></div>
+    <p class="msg" id="vjMsg"></p>
+  </form>`;
+  $('vjF').addEventListener('submit', async e => {
+    e.preventDefault();
+    if ($('vjCsapda').value) return;   // robotcsapda
+    const uzenet = $('vjSz').value.trim(), email = $('vjEm')?.value.trim() || null, msg = $('vjMsg');
+    if (uzenet.length < 3) { msg.textContent = t('Írj egy kicsit többet.'); return; }
+    const gomb = e.target.querySelector('[type=submit]'); gomb.disabled = true; msg.textContent = '';
+    const {error} = await sb.from('visszajelzesek').insert({tipus: vjTipus, uzenet, email, nyelv, oldal: (navigator.userAgent || '').slice(0, 300)});
+    gomb.disabled = false;
+    if (error) { msg.textContent = hibaSzoveg(error); return; }
+    vjKuldve = true; renderVissza(); panel.scrollTop = 0;
+  });
+}
 /* ---------- beállítások: stílus, nyelv, adatkezelés ---------- */
 function renderBeall() {
   const g = (v, ikon, cim) => `<button type="button" data-act="tema" data-v="${v}" aria-pressed="${tema === v}">${ikon} ${t(cim)}</button>`;
@@ -957,6 +992,7 @@ function feliratok() {
   $('menuLista').textContent = t('Jelölések');
   $('menuTelefon').textContent = t('Telepítsd a telefonodra'); $('menuTelefon').hidden = appban;
   $('menuBeall').textContent = t('Beállítások');
+  $('menuVissza').textContent = t('Visszajelzés');
   document.querySelector('.legend').innerHTML = `<span><i style="background:var(--g)"></i>${t('Könnyen járható')}</span><span><i style="background:var(--y)"></i>${t('Nehézkes')}</span><span><i style="background:var(--r)"></i>${t('Nem járható')}</span><span><b class="jt"></b>${t('Helyek: játszótér, pelenkázó, szoptatóhely, lift')}</span>`;
 }
 feliratok();
@@ -1080,6 +1116,13 @@ async function renderMod() {
     <div class="row">${r.jeloles ? `<button type="button" class="btn" data-act="open" data-id="${esc(r.jeloles)}">${t('Megnyitás')}</button>` : ''}
     <button type="button" class="btn" data-act="modHide" data-r="${esc(r.id)}" data-k="${r.hozzaszolas ? 'h' : 'j'}" data-id="${esc(r.hozzaszolas || r.jeloles)}">${t('Elrejtés és lezárás')}</button>
     <button type="button" class="btn" data-act="modClose" data-r="${esc(r.id)}">${t('Rendben van, lezárás')}</button></div></div>`).join('') : `<p class="box">${t('Nincs nyitott jelentés.')}</p>`;
+  const vj = await sb.from('visszajelzesek').select('id,letrehozva,tipus,uzenet,email,nyelv').eq('kesz', false).order('letrehozva', {ascending: false});
+  if (view !== 'mod' || vj.error) return;
+  $('modL').insertAdjacentHTML('beforeend', `<h3>${t('Visszajelzések')} (${vj.data.length})</h3>` + (vj.data.length ? vj.data.map(v => `<div class="box">
+    <b>${VJ_TIPUS[v.tipus]?.[0] || '💬'} ${t(VJ_TIPUS[v.tipus]?.[1] || 'Egyéb')}</b> <span class="small">· ${mikor(v.letrehozva)} · ${esc(v.nyelv || '')}</span>
+    <p class="desc" style="margin:6px 0">${esc(v.uzenet)}</p>
+    ${v.email ? `<p class="small" style="margin:0"><a href="mailto:${esc(v.email)}">${esc(v.email)}</a></p>` : ''}
+    <div class="row"><button type="button" class="btn" data-act="vjKesz" data-id="${esc(v.id)}">${t('Elolvastam, lezárás')}</button></div></div>`).join('') : `<p class="box">${t('Nincs új visszajelzés.')}</p>`));
 }
 
 /* ---------- események ---------- */
@@ -1116,6 +1159,9 @@ panel.addEventListener('click', async e => {
   else if (act === 'mod') { view = 'mod'; render(); }
   else if (act === 'telefon') { view = 'telefon'; render(); panel.scrollTop = 0; }
   else if (act === 'pwa' && telepito) { telepito.prompt(); telepito = null; }
+  else if (act === 'vjTip') { const sz = $('vjSz')?.value || '', em = $('vjEm')?.value || ''; vjTipus = b.dataset.v; renderVissza(); $('vjSz').value = sz; if ($('vjEm')) $('vjEm').value = em; }
+  else if (act === 'vjUj') { vjKuldve = false; renderVissza(); }
+  else if (act === 'vjKesz') { b.disabled = true; const {error} = await sb.from('visszajelzesek').update({kesz: true}).eq('id', b.dataset.id); if (!error) b.closest('.box').remove(); }
   else if (act === 'tema') { tema = b.dataset.v; try { localStorage.setItem('gordulo-tema', tema); } catch (x) {} temaAlkalmaz(); render(); }
   else if (act === 'rate' && it && user) {
     const v = +b.dataset.v;
@@ -1224,6 +1270,7 @@ function render() {
   else if (view === 'telefon') renderTelefon();
   else if (view === 'ut') renderUt();
   else if (view === 'beall') renderBeall();
+  else if (view === 'vissza') renderVissza();
 }
 
 /* ---------- menü (☰, mint a Waze-ben) ---------- */
@@ -1247,6 +1294,7 @@ $('menuLista').addEventListener('click', () => {
 });
 $('menuTelefon').addEventListener('click', () => { view = 'telefon'; render(); panel.scrollTop = 0; });
 $('menuBeall').addEventListener('click', () => { view = 'beall'; render(); panel.scrollTop = 0; });
+$('menuVissza').addEventListener('click', () => { view = 'vissza'; vjKuldve = false; render(); panel.scrollTop = 0; });
 
 $('oldalBtn').addEventListener('click', () => {
   csukva = !document.querySelector('main').classList.contains('csukva');
