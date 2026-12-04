@@ -15,7 +15,11 @@ const Uthalo = (() => {
   }
   const UTAK = 'footway|pedestrian|path|living_street|residential|service|unclassified|tertiary|tertiary_link|secondary|secondary_link|primary|primary_link|steps|cycleway|track|corridor|elevator|road';
   const lekeres = k => { const [d, ny, e, kk] = cellaKeret(k);
-    return `[out:json][timeout:40];way["highway"~"^(${UTAK})$"](${d},${ny},${e},${kk});out geom qt;`; };
+    return `[out:json][timeout:40];(way["highway"~"^(${UTAK})$"](${d},${ny},${e},${kk});node["kerb"](${d},${ny},${e},${kk});node["barrier"="kerb"](${d},${ny},${e},${kk}););out geom qt;`; };
+  // a cellaadat formátumának verziója (2: járdaszegélyekkel); régebbit újra letöltünk
+  const VERZIO = 2;
+  // járdaszegély (padka) büntetése méterben: a magas padkán át nehéz a babakocsi
+  const PADKA = {raised: 60, regular: 60, yes: 45, normal: 60, rolled: 12, lowered: 0, flush: 0, no: 0};
 
   // babakocsis szorzó a hossz mellé (0 = nem használható)
   function koltseg(t) {
@@ -43,16 +47,21 @@ const Uthalo = (() => {
   const fajta = t => t.highway === 'steps' ? 'l' : t.highway === 'elevator' ? 'f' : t.footway === 'crossing' ? 'z' : t.footway === 'sidewalk' ? 'j'
     : /^(footway|pedestrian)$/.test(t.highway) ? 'g' : /^(path|track)$/.test(t.highway) ? 'o' : '';
 
-  // Overpass-válasz → tömör cella: [[szorzó, név, fajta, [csúcs-id…], [lat*1e6, lng*1e6, …]], …]
+  // Overpass-válasz → tömör cella: {v, w: [[szorzó, név, fajta, [csúcs-id…], [lat*1e6, lng*1e6, …]], …], k: [[csúcs-id, büntetés m], …]}
   function tomorit(j) {
-    const w = [];
+    const w = [], k = [];
     for (const e of j.elements || []) {
+      if (e.type === 'node') {
+        const t = e.tags || {}, b = PADKA[t.kerb] ?? (t.barrier === 'kerb' ? PADKA.yes : undefined);
+        if (b) k.push([e.id, b]);
+        continue;
+      }
       if (e.type !== 'way' || !e.nodes || !e.geometry || e.nodes.length !== e.geometry.length) continue;
-      const tg = e.tags || {}, k = koltseg(tg); if (!k) continue;
+      const tg = e.tags || {}, kt = koltseg(tg); if (!kt) continue;
       const c = []; for (const g of e.geometry) c.push(Math.round(g.lat * 1e6), Math.round(g.lon * 1e6));
-      w.push([k, tg.name || '', fajta(tg), e.nodes, c]);
+      w.push([kt, tg.name || '', fajta(tg), e.nodes, c]);
     }
-    return w;
+    return {v: VERZIO, w, k};
   }
 
   const tav = (a1, o1, a2, o2) => { const k = Math.cos(a1 * Math.PI / 180); return Math.hypot(a1 - a2, (o1 - o2) * k) * 111320; };
@@ -62,8 +71,8 @@ const Uthalo = (() => {
   function graf(cellaLista, kerul) {
     const idx = new Map(), lat = [], lng = [], adj = [], utak = [];
     const csucs = (id, a, o) => { let i = idx.get(id); if (i === undefined) { i = lat.length; idx.set(id, i); lat.push(a); lng.push(o); adj.push([]); } return i; };
-    const latott = new Set();
-    for (const c of cellaLista) for (const w of c) {
+    const latott = new Set(), padkak = [];
+    for (const cella of cellaLista) for (const w of (Array.isArray(cella) ? cella : cella.w)) {
       const kulcs = w[3][0] + '-' + w[3][w[3].length - 1] + '-' + w[3].length; if (latott.has(kulcs)) continue; latott.add(kulcs);
       const ui = utak.length; utak.push({k: w[0], nev: w[1], f: w[2]});
       let elozo = -1;
@@ -73,6 +82,9 @@ const Uthalo = (() => {
         elozo = i;
       }
     }
+    for (const cella of cellaLista) if (!Array.isArray(cella)) padkak.push(...cella.k);
+    const padka = new Float32Array(lat.length);
+    for (const [id, b] of padkak) { const i = idx.get(id); if (i !== undefined) padka[i] = b; }
     // a „Nem járható” (kerul.r) és „Nehézkes” (kerul.y) jelölések közelében drágább
     const buntet = new Float32Array(lat.length).fill(1);
     for (const [pontok, szorzo] of [[kerul.y || [], 2], [kerul.r || [], 25]]) for (const p of pontok) {
@@ -86,7 +98,7 @@ const Uthalo = (() => {
       while (v.length) { const u = v.pop(); db++; const a = adj[u]; for (let q = 0; q < a.length; q += 3) if (resz[a[q]] < 0) { resz[a[q]] = meret.length; v.push(a[q]); } }
       meret.push(db);
     }
-    return {lat, lng, adj, utak, buntet, resz, meret};
+    return {lat, lng, adj, utak, buntet, padka, resz, meret};
   }
   function legkozelebbi(g, p) {
     const min = Math.min(200, Math.max(...g.meret, 0) / 2);
@@ -110,7 +122,7 @@ const Uthalo = (() => {
       const a = g.adj[u];
       for (let q = 0; q < a.length; q += 3) {
         const v = a[q]; if (zart[v]) continue;
-        const nd = dist[u] + a[q + 1] * g.utak[a[q + 2]].k * Math.max(g.buntet[u], g.buntet[v]);
+        const nd = dist[u] + a[q + 1] * g.utak[a[q + 2]].k * Math.max(g.buntet[u], g.buntet[v]) + g.padka[v];
         if (nd < dist[v]) { dist[v] = nd; elo[v] = u; eloUt[v] = a[q + 2]; be(v, nd + h(v)); }
       }
     }
@@ -161,5 +173,5 @@ const Uthalo = (() => {
     lep.forEach((m, k) => { m.hossz = k < lep.length - 1 ? (kum[lep[k + 1].i] - kum[m.i]) / 1000 : 0; });
     return {pts, km: kum[kum.length - 1] / 1000, lepesek: lep};
   }
-  return {cella, cellak, cellaKeret, lekeres, tomorit, tervez, tav};
+  return {cella, cellak, cellaKeret, lekeres, tomorit, tervez, tav, VERZIO};
 })();

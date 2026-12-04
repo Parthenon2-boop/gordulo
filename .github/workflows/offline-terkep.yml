@@ -1,0 +1,40 @@
+name: Offline térkép készítése
+
+# A letölthető offline térképek (PMTiles, vektoros) kivágása a Protomaps napi OpenStreetMap-térképéből.
+# Kézzel indítható; az eredmény a docs/terkep/ mappába kerül (a gordulunk.hu-ról töltik le a felhasználók).
+# Egy fájl legfeljebb ~90 MB lehet (a GitHub 100 MB-os korlátja miatt).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  keszit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: pmtiles eszköz
+        run: |
+          URL=$(curl -s https://api.github.com/repos/protomaps/go-pmtiles/releases/latest | python3 -c "import json,sys;print([a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if 'Linux_x86_64' in a['name']][0])")
+          curl -sL "$URL" | tar xz pmtiles
+          ./pmtiles version
+      - name: Kivágás
+        run: |
+          BUILD=$(curl -s https://build-metadata.protomaps.dev/builds.json | python3 -c "import json,sys;print(json.load(sys.stdin)[-1]['key'])")
+          echo "Forrás: $BUILD"
+          mkdir -p docs/terkep
+          # név | nyugat,dél,kelet,észak | legnagyobb nagyítás
+          while IFS='|' read -r ID BBOX MAXZ; do
+            ./pmtiles extract "https://build.protomaps.com/$BUILD" "docs/terkep/$ID.pmtiles" --bbox="$BBOX" --maxzoom="$MAXZ" --download-threads=4
+            ls -la "docs/terkep/$ID.pmtiles"
+          done < tools/offline_terkepek.txt
+          python3 tools/offline_terkep_lista.py "$BUILD"
+      - name: Feltöltés
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/terkep
+          if git diff --cached --quiet; then echo "Nincs változás."; exit 0; fi
+          git commit -m "Offline térképek frissítése"
+          git push

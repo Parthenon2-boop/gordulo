@@ -4,18 +4,18 @@
 //   régebbit a hálózatról frissítjük, net nélkül a régit adjuk. Előre letölteni az OSM csempeszerver szabályai miatt nem szabad.
 // - feltöltött fotók: amit már megnéztél, eltesszük (legfeljebb FOTO_MAX darabot)
 // - az adatbázist nem itt, hanem az app.js tárolja (IndexedDB)
-const CACHE = 'gordulo-v31';
-const CSEMPE = 'gordulo-csempek', FOTO = 'gordulo-fotok';
+const CACHE = 'gordulo-v32';
+const CSEMPE = 'gordulo-csempek', FOTO = 'gordulo-fotok', TERKEP = 'gordulo-terkep';   // TERKEP: a letöltött offline térképek (app.js tölti le)
 const CSEMPE_MAX = 4000, FOTO_MAX = 300, CSEMPE_FRISS = 7 * 86400e3;
 const SHELL = ['./', 'index.html', 'stilus.css', 'app.js', 'nyelv.js', 'avatar.js', 'hatar.js', 'uthalo.js', 'manifest.webmanifest', 'ikon.svg', 'ikon-192.png', 'ikon-512.png', 'adatvedelem.html',
   'lib/leaflet/leaflet.js', 'lib/leaflet/leaflet.css', 'lib/leaflet/images/layers.png', 'lib/leaflet/images/layers-2x.png', 'lib/leaflet/images/marker-icon.png', 'lib/leaflet/images/marker-icon-2x.png', 'lib/leaflet/images/marker-shadow.png',
-  'lib/supabase.js', 'lib/betu/nunito.css', 'lib/betu/nunito-latin.woff2', 'lib/betu/nunito-latin-ext.woff2'];
+  'lib/supabase.js', 'lib/protomaps-leaflet.js', 'osm/helyek.json', 'lib/betu/nunito.css', 'lib/betu/nunito-latin.woff2', 'lib/betu/nunito-latin-ext.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  const marad = [CACHE, CSEMPE, FOTO];
+  const marad = [CACHE, CSEMPE, FOTO, TERKEP];
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !marad.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
@@ -59,9 +59,28 @@ async function foto(e) {
   return r;
 }
 
+// letöltött offline térkép (PMTiles): a térképkönyvtár darabokat kér belőle (Range), ezeket a tárolt fájlból vágjuk ki
+const tBlob = {};
+async function pmtiles(e) {
+  const kulcs = e.request.url.split('?')[0];
+  let blob = tBlob[kulcs];
+  if (!blob) {
+    const m = await (await caches.open(TERKEP)).match(kulcs);
+    if (!m) return fetch(e.request);
+    blob = tBlob[kulcs] = await m.blob();
+  }
+  const r = /bytes=(\d+)-(\d*)/.exec(e.request.headers.get('range') || '');
+  if (!r) return new Response(blob, {headers: {'Content-Type': 'application/octet-stream', 'Content-Length': String(blob.size), 'Accept-Ranges': 'bytes'}});
+  const a = +r[1], b = Math.min(r[2] ? +r[2] : blob.size - 1, blob.size - 1);
+  return new Response(blob.slice(a, b + 1), {status: 206, headers: {'Content-Type': 'application/octet-stream', 'Content-Range': `bytes ${a}-${b}/${blob.size}`, 'Content-Length': String(b - a + 1), 'Accept-Ranges': 'bytes'}});
+}
+// az app szól, ha egy térképet letöltött vagy törölt (a memóriában tartott példány érvénytelen)
+self.addEventListener('message', e => { if (e.data && e.data.terkep) for (const k in tBlob) delete tBlob[k]; });
+
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const u = new URL(e.request.url);
+  if (u.origin === location.origin && /\/terkep\/[^/]+\.pmtiles$/.test(u.pathname)) return e.respondWith(pmtiles(e));
   if (u.hostname === 'tile.openstreetmap.org') return e.respondWith(csempe(e));
   if (u.hostname.endsWith('.supabase.co') && u.pathname.startsWith('/storage/v1/object/public/fotok/')) return e.respondWith(foto(e));
   if (u.origin !== location.origin) return;
@@ -72,8 +91,19 @@ self.addEventListener('fetch', e => {
   }).catch(() => caches.match(e.request, {ignoreSearch: true}).then(r => r || (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });
 
-// a navigációs értesítésre (telefonon vagy az órán) koppintva visszahozza az oldalt
+// push-értesítés (supabase/functions/ertesit): új hozzászólás vagy „Már nem így van” a saját jelölésednél
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json(); } catch (x) {}
+  e.waitUntil(self.registration.showNotification(d.cim || 'Gördülünk', {body: d.szoveg || '', icon: 'ikon-192.png', badge: 'ikon-192.png',
+    tag: d.jeloles ? 'j-' + d.jeloles : undefined, data: {url: d.jeloles ? './#j=' + d.jeloles : './'}}));
+});
+// értesítésre koppintva (telefonon vagy az órán) visszahozza az oldalt; a push-értesítésnél a jelölést nyitja meg
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(l => l.length ? l[0].focus() : self.clients.openWindow('./')));
+  const url = e.notification.data && e.notification.data.url;
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(async l => {
+    if (!l.length) return self.clients.openWindow(url || './');
+    if (url) { try { await l[0].navigate(new URL(url, self.registration.scope).href); } catch (x) {} }
+    return l[0].focus();
+  }));
 });

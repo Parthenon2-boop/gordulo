@@ -101,7 +101,7 @@ function offSav() {
   s.textContent = (offline ? '📴 ' + t('Offline vagy: a korábban betöltött jelöléseket és térképrészleteket látod.') : '⏳ ' + t('Feltöltés folyamatban…'))
     + (db ? ' ' + t('{0} mentés vár feltöltésre.', db) : '');
 }
-function setOffline(on) { if (offline === on) return; offline = on; offSav(); }
+function setOffline(on) { if (offline === on) return; offline = on; offSav(); vektorFrissit(); }
 
 /* ---------- térkép ---------- */
 let start = {c: [47.4979, 19.0402], z: 13};
@@ -146,6 +146,12 @@ const pinIcon = (st, on, fajta) => L.divIcon({
   : `<svg width="30" height="40" viewBox="-15 -40 30 40"><path d="M0 0 C-8 -10 -14 -17 -14 -25 A14 14 0 1 1 14 -25 C14 -17 8 -10 0 0Z" fill="${COL[st]}" stroke="#fff" stroke-width="2.5"/><circle cy="-25" r="5" fill="#fff"/></svg>`
 });
 const ll = c => [c[1], c[0]];
+// az OpenStreetMapből jövő (még nem értékelt) hely: kisebb, szürke tű ugyanazzal a jellel
+const OSM_SZIN = '#8a94a6';
+const osmIcon = (on, fajta) => L.divIcon({
+  className: 'pin osm' + (on ? ' on' : ''), iconSize: [28, 36], iconAnchor: [14, 36],
+  html: `<svg width="28" height="36" viewBox="-17 -44 34 44" style="--pinc:${OSM_SZIN}"><path d="M0 0 C-8 -10 -16 -17 -16 -26 A16 16 0 1 1 16 -26 C16 -17 8 -10 0 0Z" fill="${OSM_SZIN}" stroke="#fff" stroke-width="2.5"/><g transform="translate(0 -1)">${IKON[fajta] || ''}</g></svg>`
+});
 
 function drawItem(it) {
   const old = layers.get(it.id);
@@ -154,7 +160,9 @@ function drawItem(it) {
   if (!latszik(it)) return;
   const on = sel === it.id;
   let lay;
-  if (it.tipus !== 'szakasz') {
+  if (it.osm) {
+    lay = L.marker(ll(it.geom.coordinates), {icon: osmIcon(on, it.tipus), title: it.nev, zIndexOffset: on ? 1000 : -500, keyboard: true});
+  } else if (it.tipus !== 'szakasz') {
     lay = L.marker(ll(it.geom.coordinates), {icon: pinIcon(it.allapot, on, it.tipus),title: it.nev, zIndexOffset: on ? 1000 : 0, keyboard: true});
   } else {
     lay = L.polyline(it.geom.coordinates.map(ll), {color: COL[it.allapot], weight: on ? 11 : 7, opacity: .9, lineCap: 'round', lineJoin: 'round'});
@@ -181,8 +189,9 @@ async function load() {
   const voltOffline = offline;
   setOffline(false);
   const ids = new Set(data.map(d => d.id));
-  items.forEach((v, k) => { if (!ids.has(k) && k !== sel && !v.helyi) { items.delete(k); const l = layers.get(k); if (l) featLayer.removeLayer(l); layers.delete(k); } });
+  items.forEach((v, k) => { if (!ids.has(k) && k !== sel && !v.helyi && !v.osm) { items.delete(k); const l = layers.get(k); if (l) featLayer.removeLayer(l); layers.delete(k); } });
   data.forEach(d => items.set(d.id, d));
+  osmFrissit(false);
   drawAll();
   if (view === 'list') renderList();
   mentHelyi(data, b);
@@ -213,17 +222,84 @@ async function loadHelyi(b, seq) {
 }
 map.on('moveend', () => {
   clearTimeout(loadTimer); loadTimer = setTimeout(load, 250);
+  osmFrissit(true);
   uhNezet();
   try { const c = map.getCenter(); localStorage.setItem('gordulo-nezet', JSON.stringify({c: [c.lat, c.lng], z: map.getZoom()})); } catch (e) {}
 });
 
 async function refreshItem(id) {
-  if (items.get(id)?.helyi) return items.get(id);
+  if (items.get(id)?.helyi || items.get(id)?.osm) return items.get(id);
   const {data, error} = await sb.from('jelolesek_osszes').select('*').eq('id', id).maybeSingle();
   if (error) return items.get(id) || null;          // net nélkül marad, ami volt
   if (data) { items.set(id, data); drawItem(data); tar.tesz('jelolesek', data).catch(() => {}); }
   else { items.delete(id); const l = layers.get(id); if (l) featLayer.removeLayer(l); layers.delete(id); tar.torol('jelolesek', id).catch(() => {}); }
   return data;
+}
+
+/* ---------- helyek az OpenStreetMapből (docs/osm/helyek.json, hetente frissül) ---------- */
+// Utcaszintű nagyításnál a még nem értékelt OSM-helyek is látszanak (szürke tű); ha a közelben (30 m)
+// már van ugyanilyen saját jelölés, az OSM-es nem jelenik meg.
+const OSM_TIP = {j: 'jatszoter', p: 'pelenkazo', s: 'szoptato', l: 'lift'};
+let osmAdat = null;
+fetch('osm/helyek.json').then(r => r.ok ? r.json() : null).then(j => {
+  if (!j) return;
+  osmAdat = j.h.map(h => ({id: 'osm:' + h[4], osm: h[4], tipus: OSM_TIP[h[0]], geom: {type: 'Point', coordinates: [h[2], h[1]]},
+    nev: h[3] || '', cimkek: h[5], min_lat: h[1], max_lat: h[1], min_lng: h[2], max_lng: h[2], allapot: 'g', ertekeles_db: 0, hozzaszolas_db: 0}));
+  osmFrissit(true);
+}).catch(() => {});
+function osmFrissit(rajzol) {
+  if (!osmAdat) return;
+  const b = map.getBounds().pad(0.2), lathato = map.getZoom() >= 13, kell = new Set();
+  if (lathato) {
+    const sajat = [...items.values()].filter(it => !it.osm && HELYEK[it.tipus]);
+    for (const o of osmAdat) {
+      if (kell.size >= 400) break;
+      if (!b.contains([o.min_lat, o.min_lng])) continue;
+      if (sajat.some(it => it.tipus === o.tipus && tavM(ll(it.geom.coordinates), [o.min_lat, o.min_lng]) < 30)) continue;
+      kell.add(o.id);
+      if (!items.has(o.id)) { items.set(o.id, o); if (rajzol) drawItem(o); }
+    }
+  }
+  items.forEach((v, k) => { if (v.osm && !kell.has(k) && k !== sel) { items.delete(k); const l = layers.get(k); if (l) featLayer.removeLayer(l); layers.delete(k); } });
+  if (rajzol && view === 'list') renderList();
+}
+const osmNev = it => it.nev || t(HELYEK[it.tipus].nev);
+const osmLink = it => 'https://www.openstreetmap.org/' + {n: 'node', w: 'way', r: 'relation'}[it.osm[0]] + '/' + it.osm.slice(1);
+
+/* ---------- megosztható link: gordulunk.hu/#j=<jelölés> vagy #o=<OSM-azonosító> ---------- */
+const jelLink = it => location.origin + location.pathname + (it.osm ? '#o=' + it.osm : '#j=' + it.id);
+let hashKesz = false;      // induláskor előbb a linket nyitjuk meg, csak utána írjuk át a címsort
+function hashFrissit() {
+  if (!hashKesz) return;
+  const it = view === 'detail' && sel ? items.get(sel) : null;
+  const uj = it && !it.helyi ? (it.osm ? '#o=' + it.osm : '#j=' + it.id) : '';
+  if (uj !== location.hash && (uj || /^#[jo]=/.test(location.hash))) history.replaceState(null, '', location.pathname + location.search + uj);
+}
+async function hashMegnyit() {
+  const m = /^#([jo])=([\w-]+)$/.exec(location.hash);
+  if (!m) { hashKesz = true; return; }
+  let it = null;
+  if (m[1] === 'j') {
+    it = items.get(m[2]) || await refreshItem(m[2]);
+    if (!it) { try { it = await tar.get('jelolesek', m[2]); if (it) items.set(it.id, it); } catch (e) {} }
+  } else {
+    for (let i = 0; i < 40 && !osmAdat; i++) await new Promise(ok => setTimeout(ok, 150));
+    const o = osmAdat?.find(x => x.osm === m[2]); if (o) { items.set(o.id, o); it = o; }
+  }
+  hashKesz = true;
+  if (!it) { hashFrissit(); return; }
+  const c = it.tipus === 'szakasz' ? L.latLngBounds(it.geom.coordinates.map(ll)) : null;
+  if (c) map.fitBounds(c, {maxZoom: 17}); else map.setView(ll(it.geom.coordinates), 17);
+  open(it.id);
+}
+addEventListener('hashchange', hashMegnyit);
+async function megoszt(it) {
+  const url = jelLink(it), cim = (it.osm ? osmNev(it) : it.nev) + ' – Gördülünk';
+  try { if (navigator.share) { await navigator.share({title: cim, text: cim, url}); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  let ok = false;
+  try { await navigator.clipboard.writeText(url); ok = true; } catch (e) {}
+  const h = $('hint'); h.textContent = ok ? t('A link a vágólapra került.') : url; h.classList.add('on');
+  setTimeout(() => { if (view !== 'new') h.classList.remove('on'); }, 3500);
 }
 
 /* hely keresése (OpenStreetMap Nominatim) és saját hely */
@@ -340,12 +416,14 @@ function renderAuth(mode = 'be', uzenet = '') {
     <p class="small">${t('Ez a név látszik a jelöléseid és hozzászólásaid mellett. Ne a teljes neved legyen, ha nem szeretnéd.')}</p>
     <p class="msg" id="aMsg"></p>
     <div class="row"><button class="btn pri" type="button" data-act="nevMent">${t('Név mentése')}</button><button class="btn" type="button" data-act="kilep">${t('Kilépés')}</button></div>
+    <h3>${t('Saját jelöléseim')}</h3><div id="sajatL"><p class="small">${t('Betöltés…')}</p></div>
     <div id="avSzerk"></div>
     ${nyelvValaszto()}
     ${profil?.moderator ? `<div class="box"><b>${t('Moderátor vagy.')}</b><div class="row"><button class="btn" type="button" data-act="mod">${t('Jelentések megnyitása')}</button></div></div>` : ''}
     <p class="small" style="margin-top:24px"><a href="adatvedelem.html">${t('Adatkezelési tájékoztató')}</a></p>`;
     avDraft = avKod(profil?.avatar) ? profil.avatar : (avDraft || avVeletlen());
     avRajz();
+    sajatLista();
     return;
   }
   const reg = mode === 'reg', fel = mode === 'elf';
@@ -387,6 +465,17 @@ function renderAuth(mode = 'be', uzenet = '') {
   });
 }
 $('fiokBtn').addEventListener('click', () => { view = 'auth'; render(); });
+async function sajatLista() {
+  const u = user;
+  const {data, error} = await sb.from('jelolesek_osszes').select('*').eq('szerzo', u.id).order('letrehozva', {ascending: false}).limit(200);
+  const l = $('sajatL'); if (!l || view !== 'auth' || user !== u) return;
+  if (error) { l.innerHTML = `<p class="small">${esc(hibaSzoveg(error))}</p>`; return; }
+  data.forEach(d => { if (!items.has(d.id)) items.set(d.id, d); });
+  const varo = sajatSor().filter(s => s.tip === 'uj').length;
+  l.innerHTML = (varo ? `<p class="small">⏳ ${t('{0} mentés vár feltöltésre.', varo)}</p>` : '') + (data.length
+    ? `<ul class="list">${data.map(it => `<li><button type="button" class="st-${it.allapot}" data-act="sajatNyit" data-id="${esc(it.id)}"><i class="dot${HELYEK[it.tipus] ? ' jt' : ''}"></i><b>${esc(it.nev)}</b><span class="stars">${it.ertekeles_db ? starStr(it.atlag) : ''}</span><small>${t(TIPUS[it.tipus])} · ${mikor(it.letrehozva)} · ${t('{0} hozzászólás', it.hozzaszolas_db)}${it.rejtett ? ' · ' + t('elrejtve') : ''}</small></button></li>`).join('')}</ul>`
+    : `<p class="small">${t('Még nincs jelölésed. Az „Új jelölés” menüponttal kezdhetsz.')}</p>`);
+}
 
 /* ---------- avatarkészítő ---------- */
 let avDraft = null;
@@ -424,8 +513,9 @@ function renderTelefon() {
 
 function renderList() {
   const b = map.getBounds();
-  const vis = [...items.values()].filter(it => latszik(it) && b.intersects(L.latLngBounds([it.min_lat, it.min_lng], [it.max_lat, it.max_lng])));
-  const cnt = s => [...items.values()].filter(it => HELYEK[s] ? it.tipus === s : !HELYEK[it.tipus] && it.allapot === s).length;
+  const bent = it => latszik(it) && b.intersects(L.latLngBounds([it.min_lat, it.min_lng], [it.max_lat, it.max_lng]));
+  const vis = [...items.values()].filter(it => !it.osm && bent(it)), osmVis = [...items.values()].filter(it => it.osm && bent(it));
+  const cnt = s => [...items.values()].filter(it => !it.osm && (HELYEK[s] ? it.tipus === s : !HELYEK[it.tipus] && it.allapot === s)).length;
   panel.innerHTML = `<button type="button" class="lapfej" data-act="nagyit" aria-expanded="${nagyLista}">${nagyLista ? '▾ ' + t('Kicsinyítés') : `${t('Jelölések')} (${vis.length}) ▸`}</button>
   <h2>${t('Merre gördüljünk?')}</h2>
   <p class="sub">${t('Babakocsis szülők térképe: itt jelöljük egymásnak, hol lehet kényelmesen tolni a babakocsit, hol akad el, és hol van jó játszótér vagy pelenkázó.')} ${user ? t('Koppints egy színes vonalra vagy tűre a térképen, vagy jelölj be újat.') : t('Koppints egy színes vonalra vagy tűre a térképen. Jelölni belépés után tudsz.')}</p>
@@ -434,7 +524,9 @@ function renderList() {
   <h3>${t('Ezen a térképrészleten')} (${vis.length})</h3>
   <ul class="list">${vis.length ? vis.slice(0, 100).map(it => `<li><button type="button" class="st-${it.allapot}" data-act="open" data-id="${esc(it.id)}"><i class="dot${HELYEK[it.tipus] ? ' jt' : ''}"></i><b>${esc(it.nev)}</b><span class="stars">${it.ertekeles_db ? starStr(it.atlag) : ''}</span><small>${t(TIPUS[it.tipus])}${HELYEK[it.tipus] ? ' · ' + stNev(it.tipus, it.allapot) : ''}${it.cimkek.length ? ' · ' + it.cimkek.map(c => esc(t(c))).join(', ') : ''} · ${t('{0} hozzászólás', it.hozzaszolas_db)}</small></button></li>`).join('')
     : `<li class="box">${t('Itt még nincs jelölés.')} ${user ? t('Legyél te az első: „+ Új jelölés”.') : t('Lépj be, és legyél te az első!')}</li>`}</ul>
-  ${map.getZoom() < 11 ? `<p class="small">${t('Nagyíts rá egy településre, hogy lásd a jelöléseket.')}</p>` : ''}
+  ${osmVis.length ? `<h3>${t('Az OpenStreetMapből, még értékeletlen')} (${osmVis.length})</h3>
+  <ul class="list">${osmVis.slice(0, 60).map(it => `<li><button type="button" class="osm" data-act="open" data-id="${esc(it.id)}"><i class="dot jt osm"></i><b>${esc(osmNev(it))}</b><span></span><small>${t(TIPUS[it.tipus])}${it.cimkek.length ? ' · ' + it.cimkek.map(c => esc(t(c))).join(', ') : ''}</small></button></li>`).join('')}</ul>` : ''}
+  ${map.getZoom() < 11 ? `<p class="small">${t('Nagyíts rá egy településre, hogy lásd a jelöléseket.')}</p>` : map.getZoom() < 13 && osmAdat ? `<p class="small">${t('Nagyíts közelebb, hogy az OpenStreetMap játszótereit, pelenkázóit és liftjeit is lásd.')}</p>` : ''}
   <p class="small" style="margin-top:20px"><a href="adatvedelem.html">${t('Adatkezelési tájékoztató')}</a> · ${t('Térkép:')} © ${t('OpenStreetMap-közreműködők')}</p>`;
 }
 
@@ -445,6 +537,18 @@ async function renderDetail() {
   if (!it) { view = 'list'; return render(); }
   const seq = ++detSeq;
   const sajat = user && it.szerzo === user.id, mod = profil?.moderator;
+  // az OpenStreetMapből jövő, még nem értékelt hely
+  if (it.osm) {
+    panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a listához')}</button>
+    <div><span class="pill osm">${t('OpenStreetMap-adat')}</span><span class="kind">${t(TIPUS[it.tipus])}</span></div>
+    <h2>${esc(osmNev(it))}</h2>
+    <div class="row" style="margin:4px 0 10px"><button type="button" class="btn pri" data-act="utnyit">🧭 ${t('Vezess oda')}</button><button type="button" class="btn" data-act="megoszt">🔗 ${t('Megosztás')}</button></div>
+    ${it.cimkek.length ? `<div class="chips">${it.cimkek.map(c => `<span class="chip">${esc(t(c))}</span>`).join('')}</div>` : ''}
+    <p class="box">${t('Ezt a helyet az OpenStreetMap önkéntesei rögzítették, a Gördülünkön még senki nem értékelte. Ha jártál itt, értékeld, hogy a többi szülő is tudja, milyen!')}</p>
+    <div class="row"><button type="button" class="btn pri" data-act="osmErt">⭐ ${t('Értékelem')}</button></div>
+    <p class="small" style="margin-top:16px"><a href="${esc(osmLink(it))}" target="_blank" rel="noopener">${t('Megnézem az OpenStreetMapen')}</a> · ${t('Adatok:')} © ${t('OpenStreetMap-közreműködők')}</p>`;
+    return;
+  }
   // net nélkül mentett, még fel nem töltött jelölés
   if (it.helyi) {
     panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a listához')}</button>
@@ -459,7 +563,7 @@ async function renderDetail() {
   panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a listához')}</button>
   <div><span class="pill st-${it.allapot}">${stNev(it.tipus, it.allapot)}</span><span class="kind">${t(TIPUS[it.tipus])}</span>${it.rejtett ? `<span class="kind">· ${t('elrejtve')}</span>` : ''}</div>
   <h2>${esc(it.nev)}</h2>
-  <div class="row" style="margin:4px 0 10px"><button type="button" class="btn pri" data-act="utnyit">🧭 ${t('Vezess oda')}</button></div>
+  <div class="row" style="margin:4px 0 10px"><button type="button" class="btn pri" data-act="utnyit">🧭 ${t('Vezess oda')}</button><button type="button" class="btn" data-act="megoszt">🔗 ${t('Megosztás')}</button></div>
   ${it.foto_ut ? `<figure><img src="${esc(fotoUrl(it.foto_ut))}" crossorigin="anonymous" alt="${t('Fotó:')} ${esc(it.nev)}" loading="lazy"></figure>` : ''}
   <p class="small jelolte" style="margin-top:8px"><span id="szerzoAv"></span>${t('Jelölte:')} ${esc(it.szerzo_nev)}, ${mikor(it.letrehozva)}</p>
   ${it.cimkek.length ? `<div class="chips">${it.cimkek.map(c => `<span class="chip">${esc(t(c))}</span>`).join('')}</div>` : ''}
@@ -476,7 +580,7 @@ async function renderDetail() {
   <div class="row" style="margin-top:20px">
     ${user && !sajat ? `<button type="button" class="link" data-act="report">${t('Jelentés a moderátornak')}</button>` : ''}
     ${(sajat || mod) && it.tipus === 'szakasz' && it.geom.coordinates.length <= 25 ? `<button type="button" class="btn" data-act="igazit">${t('Igazítás az úthoz')}</button>` : ''}
-    ${sajat || mod ? `<button type="button" class="btn danger" data-act="del">${t('Jelölés törlése')}</button>` : ''}
+    ${sajat || mod ? `<button type="button" class="btn" data-act="szerk">✏️ ${t('Szerkesztés')}</button><button type="button" class="btn danger" data-act="del">${t('Jelölés törlése')}</button>` : ''}
     ${mod && !sajat ? `<button type="button" class="btn" data-act="hide">${it.rejtett ? t('Megjelenítés') : t('Elrejtés')}</button>` : ''}
   </div><div id="repBox"></div>`;
   const [coms, mine] = await Promise.all([
@@ -631,6 +735,72 @@ function vhKeres(mod, a, b, kerul, kerekes = true) {
     return j.trip;
   });
 }
+/* ---------- letölthető offline térkép (PMTiles, docs/terkep/) ---------- */
+// Egy egész város vektoros térképe egy fájlban. Letöltés után a gordulo-terkep tárolóba kerül, és a service worker
+// szolgálja ki; net nélkül a hiányzó csempék helyén ez látszik (a megnézett csempék fölötte maradnak).
+const TERKEP_CACHE = 'gordulo-terkep';
+let terkepLista = [], terkepMeg = {}, terkepFolyamat = {}, vektorRetegek = {};
+const terkepUrl = tk => new URL('terkep/' + tk.id + '.pmtiles', location.href).href;
+async function terkepAllapot() {
+  try { const j = await (await fetch('terkep/lista.json', {cache: 'no-cache'})).json(); terkepLista = j.terkepek || []; localStorage.setItem('gordulo-terkeplista', JSON.stringify(terkepLista)); }
+  catch (e) { try { terkepLista = JSON.parse(localStorage.getItem('gordulo-terkeplista')) || []; } catch (x) {} }
+  try { const c = await caches.open(TERKEP_CACHE); for (const tk of terkepLista) terkepMeg[tk.id] = !!(await c.match(terkepUrl(tk))); } catch (e) {}
+  vektorFrissit();
+  if (view === 'beall') renderBeall();
+}
+function vektorFrissit() {
+  for (const tk of terkepLista) {
+    const kell = offline && terkepMeg[tk.id] && typeof protomapsL !== 'undefined';
+    if (kell && !vektorRetegek[tk.id]) {
+      try {
+        vektorRetegek[tk.id] = protomapsL.leafletLayer({url: terkepUrl(tk), flavor: document.documentElement.classList.contains('sotet') ? 'dark' : 'light',
+          lang: nyelv, maxDataZoom: tk.maxz, zIndex: 0, bounds: L.latLngBounds([tk.keret[0], tk.keret[1]], [tk.keret[2], tk.keret[3]]),
+          attribution: '© <a href="https://www.openstreetmap.org/copyright">' + t('OpenStreetMap-közreműködők') + '</a> · Protomaps'}).addTo(map);
+      } catch (e) {}
+    } else if (!kell && vektorRetegek[tk.id]) { map.removeLayer(vektorRetegek[tk.id]); delete vektorRetegek[tk.id]; }
+  }
+}
+async function terkepLetolt(tk) {
+  if (terkepFolyamat[tk.id] != null) return;
+  terkepFolyamat[tk.id] = 0; renderBeall();
+  try {
+    try { await navigator.storage?.persist?.(); } catch (e) {}       // ne törölje a böngésző helyhiány miatt
+    const r = await fetch(terkepUrl(tk), {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const ossz = +r.headers.get('content-length') || tk.meret, ol = r.body.getReader(), darabok = [];
+    let kesz = 0, utolso = 0;
+    for (;;) {
+      const {done, value} = await ol.read(); if (done) break;
+      darabok.push(value); kesz += value.length;
+      const pct = Math.min(99, Math.floor(kesz / ossz * 100));
+      if (pct !== utolso) { utolso = pct; terkepFolyamat[tk.id] = pct; if (view === 'beall') { const e = $('tk-' + tk.id); if (e) e.textContent = pct + '%'; } }
+    }
+    const blob = new Blob(darabok, {type: 'application/octet-stream'});
+    await (await caches.open(TERKEP_CACHE)).put(terkepUrl(tk), new Response(blob, {headers: {'Content-Type': 'application/octet-stream', 'Content-Length': String(blob.size)}}));
+    navigator.serviceWorker?.controller?.postMessage({terkep: true});
+    terkepMeg[tk.id] = true;
+  } catch (e) { terkepHiba = t('A térkép letöltése nem sikerült:') + ' ' + (e.message || e); }
+  delete terkepFolyamat[tk.id];
+  vektorFrissit();
+  if (view === 'beall') renderBeall();
+}
+let terkepHiba = '';
+async function terkepTorol(tk) {
+  try { await (await caches.open(TERKEP_CACHE)).delete(terkepUrl(tk)); } catch (e) {}
+  navigator.serviceWorker?.controller?.postMessage({terkep: true});
+  terkepMeg[tk.id] = false; vektorFrissit(); renderBeall();
+}
+const mb = b => tizedes((b / 1e6).toFixed(b < 1e7 ? 1 : 0)) + ' MB';
+function terkepBeallitas() {
+  if (!terkepLista.length) return `<p class="small">${t('Most nincs letölthető offline térkép.')}</p>`;
+  return `<p class="small">${t('Egy egész város térképe, hogy net nélkül is lásd, merre mész (nem csak ott, ahol már jártál a térképen). Net nélkül magától megjelenik.')}</p>
+  ${terkepLista.map(tk => `<div class="row" style="align-items:center"><b style="min-width:110px">${esc(tk.nev)}</b>
+    ${terkepFolyamat[tk.id] != null ? `<span class="small">${t('Letöltés…')} <span id="tk-${esc(tk.id)}">${terkepFolyamat[tk.id]}%</span></span>`
+      : terkepMeg[tk.id] ? `<span class="small">✅ ${t('Letöltve')} (${mb(tk.meret)})</span><button type="button" class="btn" data-act="tkTorol" data-id="${esc(tk.id)}">${t('Törlés')}</button>`
+      : `<button type="button" class="btn" data-act="tkLetolt" data-id="${esc(tk.id)}">⬇️ ${t('Letöltés')} (${mb(tk.meret)})</button>`}</div>`).join('')}
+  ${terkepHiba ? `<p class="msg">${esc(terkepHiba)}</p>` : ''}`;
+}
+
 /* ---------- offline útvonaltervezés: úthálózat letöltése és tervezés (uthalo.js) ---------- */
 // Net mellett a megnézett környékek (kb. 2×2 km-es cellák) gyalogos úthálózatát letöltjük az OpenStreetMapből (Overpass API),
 // és az eszközön eltesszük; net nélkül ebből tervezünk. Cellánként egyszer, 60 naponként frissítve; legfeljebb UH_MAX cella.
@@ -643,7 +813,7 @@ const uhBe = () => { try { return localStorage.getItem('gordulo-uthalo-be') !== 
 const uhMentMeta = () => { try { localStorage.setItem('gordulo-uthalo', JSON.stringify(uhMeta)); } catch (e) {} };
 function uhKell(kulcsok) {
   if (!uhBe() || !navigator.onLine) return;
-  for (const k of kulcsok) if ((!uhMeta[k] || Date.now() - uhMeta[k].ido > UH_FRISS) && !uhSor.includes(k)) uhSor.push(k);
+  for (const k of kulcsok) if ((!uhMeta[k] || uhMeta[k].v !== Uthalo.VERZIO || Date.now() - uhMeta[k].ido > UH_FRISS) && !uhSor.includes(k)) uhSor.push(k);
   uhFuttat();
 }
 // a látott terület cellái (utcaszintű nagyításnál)
@@ -669,12 +839,13 @@ async function uhFuttat() {
       if (!r.ok) throw new Error('overpass ' + r.status);
       const w = Uthalo.tomorit(await r.json());
       await tar.tesz('uthalo', w, k);
-      uhMeta[k] = {ido: Date.now(), db: w.length};
+      uhMeta[k] = {ido: Date.now(), db: w.w.length, v: Uthalo.VERZIO};
       // a legrégebbiek törlése, ha túl sok
       const kk = Object.keys(uhMeta).sort((a, b) => uhMeta[a].ido - uhMeta[b].ido);
       if (kk.length > UH_MAX) { const torol = kk.slice(0, kk.length - UH_MAX); await tar.torol('uthalo', torol); torol.forEach(x => delete uhMeta[x]); }
       uhMentMeta();
       uhSor.shift(); hibak = 0;
+      if (view === 'beall') renderBeall();
       await new Promise(ok => setTimeout(ok, 1500));       // kíméljük az Overpass-szervert
     } catch (e) {
       hibak++; vegpont = (vegpont + 1) % OVERPASS.length;
@@ -1194,14 +1365,54 @@ function renderBeall() {
   ${nyelvValaszto()}
   <h3>⌚ ${t('Okosóra')}</h3>
   ${oraBeallitas()}
+  <h3>🔔 ${t('Értesítések')}</h3>
+  ${pushBeallitas()}
+  <h3>🗺️ ${t('Offline térkép')}</h3>
+  ${terkepBeallitas()}
   <h3>🧭 ${t('Útvonaltervezés net nélkül')}</h3>
   <label class="row small" style="align-items:flex-start"><input type="checkbox" id="uhBe" ${uhBe() ? 'checked' : ''} style="width:22px;height:22px;margin:0"> <span>${t('A térképen megnézett környékek úthálózatának mentése, hogy net nélkül is tudjak útvonalat tervezni')}</span></label>
   <p class="small">${t('Elmentett környékek (kb. 2×2 km): {0}.', Object.keys(uhMeta).length)}${uhSor.length ? ' ' + t('Letöltés folyamatban: még {0}.', uhSor.length) : ''} ${t('Egy környék letöltése kb. 0,5–3 MB adatforgalom.')}</p>
-  ${Object.keys(uhMeta).length ? `<div class="row"><button type="button" class="btn" data-act="uhTorol">${t('Elmentett úthálózat törlése')}</button></div>` : ''}
+  <div class="row"><button type="button" class="btn" data-act="uhKornyek" ${uhBe() ? '' : 'disabled'}>⬇️ ${t('A térkép közepe körüli kb. 6×7 km letöltése most')}</button>
+  ${Object.keys(uhMeta).length ? `<button type="button" class="btn" data-act="uhTorol">${t('Elmentett úthálózat törlése')}</button>` : ''}</div>
   <h3>${t('Adatkezelés')}</h3>
   <p class="small">${t('Hogy milyen adatot tárolunk, miért és meddig, azt az adatkezelési tájékoztató írja le.')}</p>
   <p><a class="btn" href="adatvedelem.html?lang=${nyelv}">🔒 ${t('Adatkezelési tájékoztató')}</a></p>`;
 }
+// push-értesítés: ha valaki hozzászól a jelölésedhez, vagy jelzi, hogy „Már nem így van” (supabase/functions/ertesit)
+const VAPID_PUB = 'BCoppSHejnJr-XDoi1xzERlYCisdbPxyl9EC0REmrnpe0DG-AOXFyPMLVQ_R-SDj2h7AxvQQAhCMqPvgAoLm33g';
+let pushUzenet = '';
+const pushTud = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushBe = () => { try { return localStorage.getItem('gordulo-push') === '1' && Notification.permission === 'granted'; } catch (e) { return false; } };
+const b64u8 = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushKapcsol(be) {
+  pushUzenet = '';
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    if (be) {
+      if (await Notification.requestPermission() !== 'granted') throw new Error(t('Az értesítések nincsenek engedélyezve ennél az oldalnál.'));
+      const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u8(VAPID_PUB)});
+      const j = sub.toJSON();
+      const {error} = await sb.from('push_feliratkozasok').upsert({endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, nyelv}, {onConflict: 'endpoint'});
+      if (error) throw error;
+      localStorage.setItem('gordulo-push', '1');
+    } else {
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) { await sb.from('push_feliratkozasok').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+      localStorage.setItem('gordulo-push', '0');
+    }
+  } catch (e) { pushUzenet = e.message ? (e instanceof Error && !e.code ? e.message : hibaSzoveg(e)) : String(e); try { localStorage.setItem('gordulo-push', '0'); } catch (x) {} }
+  if (view === 'beall') renderBeall();
+}
+function pushBeallitas() {
+  if (!user) return `<p class="small">${t('Belépés után kérhetsz értesítést, ha valaki hozzászól a jelölésedhez.')}</p>`;
+  const megj = ANDROID_APP ? t('Az Android-alkalmazásban ez még nem működik: nyisd meg a gordulunk.hu oldalt Chrome-ban, és ott kapcsold be.')
+    : IOS && !matchMedia('(display-mode: standalone)').matches ? t('iPhone-on csak akkor működik, ha az oldalt a Főképernyőre teszed (Megosztás › Főképernyőhöz adás), és onnan nyitod meg.')
+    : !pushTud() ? t('Ez a böngésző nem tud értesítést küldeni.') : '';
+  return `<label class="row" style="align-items:flex-start;font-size:15px"><input type="checkbox" id="pushBe" ${pushBe() ? 'checked' : ''} ${pushTud() && !ANDROID_APP ? '' : 'disabled'} style="width:22px;height:22px;margin:0"> <span>${t('Szólj, ha valaki hozzászól a jelölésemhez, vagy jelzi, hogy már nem így van')}</span></label>
+  ${megj ? `<p class="small">${megj}</p>` : ''}${pushUzenet ? `<p class="msg">${esc(pushUzenet)}</p>` : ''}`;
+}
+document.addEventListener('change', e => { if (e.target.id === 'pushBe') { e.target.disabled = true; pushKapcsol(e.target.checked); } });
+
 // okosóra: navigáláskor értesítés minden fordulóról; a telefonnal párosított óra ezt mutatja
 const ANDROID_APP = /GorduloApp/.test(navigator.userAgent);
 let oraUzenet = '';
@@ -1281,8 +1492,9 @@ $('ujBtn').addEventListener('click', startNew);
 
 function renderNew() {
   const h = HELYEK[draft.t];
-  panel.innerHTML = `<button type="button" class="back" data-act="cancel">‹ ${t('Mégse')}</button><h2>${t('Új jelölés')}</h2>
-  <div class="seg segt">${Object.entries(TIPUS).map(([k, v]) => `<button type="button" data-act="nt" data-t="${k}" aria-pressed="${draft.t === k}">${t(v)}</button>`).join('')}</div>
+  const szerk = !!draft.szerk;
+  panel.innerHTML = `<button type="button" class="back" data-act="cancel">‹ ${t('Mégse')}</button><h2>${szerk ? t('Jelölés szerkesztése') : t('Új jelölés')}</h2>
+  ${szerk ? `<p class="sub">${t(TIPUS[draft.t])}</p>` : `<div class="seg segt">${Object.entries(TIPUS).map(([k, v]) => `<button type="button" data-act="nt" data-t="${k}" aria-pressed="${draft.t === k}">${t(v)}</button>`).join('')}</div>`}
   <p class="loc" id="loc"></p>
   <label class="f" for="nname">${t('Megnevezés')} <span class="small">(${t('nem kötelező')})</span></label><input type="text" id="nname" maxlength="80" value="${esc(draft.name)}" placeholder="${t(h ? h.pelda : 'pl. Rámpa a könyvtár bejáratánál')}">
   <span class="f">${t(h ? h.kerdes : 'Milyen babakocsival?')}</span>
@@ -1290,7 +1502,8 @@ function renderNew() {
   <span class="f" style="margin-bottom:0">${h ? t('Mi van ott?') : t('Címkék')}</span>
   <div class="chips">${(h ? h.tags : TAGS).map(c => `<button type="button" class="chip" data-act="tag" data-t="${esc(c)}" aria-pressed="${draft.tags.includes(c)}">${esc(t(c))}</button>`).join('')}</div>
   <label class="f" for="nphoto">${t('Fotó')} (${t('nem kötelező')})</label><input type="file" id="nphoto" accept="image/*">
-  <p class="small" style="margin:6px 0 0">${t('Arcok, gyerekek és rendszámok ne látszódjanak rajta.')}</p><div class="prev" id="prev">${draft.prev ? `<img src="${draft.prev}" alt="${t('Előnézet')}">` : ''}</div>
+  <p class="small" style="margin:6px 0 0">${t('Arcok, gyerekek és rendszámok ne látszódjanak rajta.')}</p><div class="prev" id="prev">${draft.prev ? `<img src="${draft.prev}" alt="${t('Előnézet')}">` : szerk && draft.regiFoto && !draft.fotoTorol ? `<img src="${esc(fotoUrl(draft.regiFoto))}" crossorigin="anonymous" alt="${t('Előnézet')}">` : ''}</div>
+  ${szerk && (draft.regiFoto || draft.blob) ? `<label class="row small" style="margin-top:6px"><input type="checkbox" data-act="fotoTorol" ${draft.fotoTorol ? 'checked' : ''} style="width:22px;height:22px;margin:0"> ${t('Fotó törlése')}</label>` : ''}
   <label class="f" for="nnote">${t('Leírás')}</label><textarea id="nnote" maxlength="1000" placeholder="${t('Mire figyeljenek a többiek?')}">${esc(draft.note)}</textarea>
   <p class="msg" id="nmsg"></p><div class="row"><button type="button" class="btn pri" id="nsave" data-act="save">${t('Mentés')}</button><button type="button" class="btn" data-act="cancel">${t('Mégse')}</button></div>`;
   $('nname').addEventListener('input', e => { draft.name = e.target.value; upNew(); });
@@ -1321,7 +1534,8 @@ function drawDraft() {
 }
 function upNew() {
   if (!draft || view !== 'new') return;
-  const szak = draft.t === 'szakasz', n = szak ? draft.wps.length : draft.pts.length, need = szak ? 2 : 1;
+  const szak = draft.t === 'szakasz', n = szak ? (draft.szerk ? draft.pts.length : draft.wps.length) : draft.pts.length, need = szak ? 2 : 1;
+  if (draft.szerk && szak) { $('loc').innerHTML = t('A szakasz vonalát itt nem lehet módosítani; ehhez töröld, és jelöld be újra, vagy használd az „Igazítás az úthoz” gombot.'); $('hint').textContent = ''; $('nsave').disabled = false; drawDraft(); return; }
   $('loc').innerHTML = !szak ? (n ? t('Hely kijelölve. Koppints máshova, ha módosítanád.') : t('Koppints a térképen a helyre.'))
     : `${t('Koppints a szakasz elejére, aztán a végére. Ha kanyarodik, közben is koppints egyet-egyet.')} ${t('Pontok:')} ${n}${n ? ` · <button type="button" class="link" data-act="undo" style="padding:0;min-height:0">${t('utolsó törlése')}</button>` : ''}
       <label class="row" style="margin-top:6px;font-size:15px;color:var(--ink)"><input type="checkbox" data-act="kovet" ${draft.koveti ? 'checked' : ''} style="width:22px;height:22px;margin:0"> ${t('A vonal kövesse az utat')}</label>
@@ -1332,7 +1546,7 @@ function upNew() {
   drawDraft();
 }
 function onMapClick(e) {
-  if (view !== 'new' || !draft) return;
+  if (view !== 'new' || !draft || (draft.szerk && draft.t === 'szakasz')) return;
   const p = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
   if (!magyarE(p)) { $('nmsg').textContent = t('Csak Magyarországon belül lehet jelölni.'); return; }
   if (draft.t !== 'szakasz') { draft.pts = [p]; upNew(); }
@@ -1355,7 +1569,40 @@ async function autoNev(d) {
   return alap;
 }
 
+async function saveSzerk() {
+  const btn = $('nsave'), d = draft; btn.disabled = true; $('nmsg').textContent = t('Mentés…');
+  if (!navigator.onLine) { $('nmsg').textContent = t('Szerkeszteni csak net mellett lehet.'); btn.disabled = false; return; }
+  let foto = null;
+  try {
+    const mod = {allapot: d.st, cimkek: d.tags, leiras: d.note.trim() || null};
+    if (d.name.trim().length >= 2) mod.nev = d.name.trim();
+    if (d.t !== 'szakasz') mod.geom = {type: 'Point', coordinates: [d.pts[0][1], d.pts[0][0]]};
+    if (d.blob && !d.fotoTorol) {
+      foto = `${user.id}/${crypto.randomUUID()}.jpg`;
+      const up = await sb.storage.from('fotok').upload(foto, d.blob, {contentType: 'image/jpeg', upsert: false});
+      if (up.error) throw up.error;
+      mod.foto_ut = foto;
+    } else if (d.fotoTorol) mod.foto_ut = null;
+    const {error} = await sb.from('jelolesek').update(mod).eq('id', d.szerk);
+    if (error) throw error;
+    // a régi fotó törlése, ha lecseréltük vagy töröltük
+    if (d.regiFoto && 'foto_ut' in mod) sb.storage.from('fotok').remove([d.regiFoto]).catch(() => {});
+    const id = d.szerk; draft = null; draftLayer.clearLayers();
+    await refreshItem(id); open(id);
+  } catch (err) {
+    if (foto) sb.storage.from('fotok').remove([foto]).catch(() => {});
+    $('nmsg').textContent = hibaSzoveg(err); btn.disabled = false;
+  }
+}
+function szerkeszt(it) {
+  const d = ujDraft();
+  Object.assign(d, {szerk: it.id, t: it.tipus, st: it.allapot, name: it.nev, tags: it.cimkek.slice(), note: it.leiras || '', regiFoto: it.foto_ut || null,
+    pts: it.tipus === 'szakasz' ? it.geom.coordinates.map(ll) : [ll(it.geom.coordinates)]});
+  draft = d; view = 'new'; render(); panel.scrollTop = 0;
+}
+
 async function saveNew() {
+  if (draft?.szerk) return saveSzerk();
   const btn = $('nsave'); btn.disabled = true; $('nmsg').textContent = t('Mentés…');
   const geom = draft.t !== 'szakasz' ? {type: 'Point', coordinates: [draft.pts[0][1], draft.pts[0][0]]} : {type: 'LineString', coordinates: egyszerusit(draft.pts).map(p => [p[1], p[0]])};
   const adat = {tipus: draft.t, geom, allapot: draft.st, nev: draft.name.trim().length >= 2 ? draft.name.trim() : null, cimkek: draft.tags, leiras: draft.note.trim() || null};
@@ -1558,6 +1805,28 @@ panel.addEventListener('click', async e => {
     await refreshItem(it.id); await renderDetail(); panel.scrollTop = panel.scrollHeight;
   }
   else if (act === 'uhTorol') { await uhTorol(); renderBeall(); }
+  else if (act === 'tkLetolt') { terkepHiba = ''; const tk = terkepLista.find(x => x.id === b.dataset.id); if (tk) terkepLetolt(tk); }
+  else if (act === 'tkTorol') { const tk = terkepLista.find(x => x.id === b.dataset.id); if (tk) terkepTorol(tk); }
+  else if (act === 'uhKornyek') {
+    if (!navigator.onLine) { b.textContent = t('Ehhez net kell.'); return; }
+    const c = map.getCenter();
+    uhKell(Uthalo.cellak(c.lat - 0.03, c.lng - 0.045, c.lat + 0.03, c.lng + 0.045));
+    renderBeall();
+  }
+  else if (act === 'megoszt' && it) megoszt(it);
+  else if (act === 'szerk' && it && !it.osm && !it.helyi) szerkeszt(it);
+  else if (act === 'fotoTorol' && draft) { draft.fotoTorol = b.checked; if (b.checked) { draft.blob = null; draft.prev = ''; $('prev').innerHTML = ''; } }
+  else if (act === 'sajatNyit') {
+    const id = b.dataset.id; let it = items.get(id) || await refreshItem(id);
+    if (!it) return;
+    if (it.tipus === 'szakasz') map.fitBounds(L.latLngBounds(it.geom.coordinates.map(ll)), {maxZoom: 17}); else map.setView(ll(it.geom.coordinates), 17);
+    open(id);
+  }
+  else if (act === 'osmErt' && it?.osm) {
+    // saját jelölés az OSM-hely alapján: típus, hely, név és a mi címkéink előre kitöltve
+    const d = ujDraft(); d.t = it.tipus; d.pts = [ll(it.geom.coordinates)]; d.name = it.nev || ''; d.tags = it.cimkek.filter(c => HELYEK[it.tipus].tags.includes(c));
+    draft = d; startNew();
+  }
   else if (act === 'helyiTorol' && it?.helyi) {
     await tar.torol('sor', +it.id.slice(6)).catch(() => {});
     sel = null; view = 'list'; await sorOlvas(); render();
@@ -1614,11 +1883,12 @@ panel.addEventListener('click', async e => {
   else if (act === 'nst') { draft.st = b.dataset.s; panel.querySelectorAll('[data-act=nst]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawDraft(); }
   else if (act === 'tag') { const c = b.dataset.t, i = draft.tags.indexOf(c); if (i < 0) draft.tags.push(c); else draft.tags.splice(i, 1); b.setAttribute('aria-pressed', i < 0); }
   else if (act === 'undo') { if (draft.t === 'szakasz') { draft.wps.pop(); frissitUt(); } else { draft.pts.pop(); upNew(); } }
-  else if (act === 'cancel') { draft = null; draftLayer.clearLayers(); view = sel ? 'detail' : 'list'; render(); }
+  else if (act === 'cancel') { const sz = draft?.szerk; draft = null; draftLayer.clearLayers(); if (sz) sel = sz; view = sel ? 'detail' : 'list'; render(); }
   else if (act === 'save' && draft && user) saveNew();
 });
 
 function render() {
+  hashFrissit();
   const adding = view === 'new';
   $('hint').classList.toggle('on', adding);
   $('map').classList.toggle('add', adding);
@@ -1697,6 +1967,8 @@ addEventListener('resize', lapMeret);
   await loadProfil();
   await sorOlvas();
   render(); load(); uhNezet();
+  hashMegnyit();
+  terkepAllapot();
 })();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
