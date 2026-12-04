@@ -208,8 +208,13 @@ map.on('locationfound', e => { if (holKor) map.removeLayer(holKor); holKor = L.c
 map.on('locationerror', () => { $('hint').textContent = t('A helymeghatározás nem engedélyezett.'); $('hint').classList.add('on'); setTimeout(() => { if (view !== 'new') $('hint').classList.remove('on'); }, 3000); });
 
 /* ---------- belépés ---------- */
+// a fiókba mentett nyelv dönti el, milyen nyelvű levelet küld a Supabase (jelszócsere stb.)
+function nyelvFiokba() {
+  if (user && user.user_metadata?.nyelv !== nyelv) sb.auth.updateUser({data: {nyelv}}).then(r => { if (r.data?.user) user = r.data.user; }).catch(() => {});
+}
 async function loadProfil() {
   profil = null;
+  nyelvFiokba();
   if (user) { const {data} = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle(); profil = data; }
   $('fiokBtn').textContent = user ? (profil?.nev || t('Fiókom')) : t('Belépés');
 }
@@ -265,7 +270,7 @@ function renderAuth(mode = 'be', uzenet = '') {
     const gomb = e.submitter || $('authF').querySelector('[type=submit]'); gomb.disabled = true;
     try {
       if (reg) {
-        const {data, error} = await sb.auth.signUp({email, password: $('aJel').value, options: {data: {nev: $('aNev').value.trim()}, emailRedirectTo: vissza}});
+        const {data, error} = await sb.auth.signUp({email, password: $('aJel').value, options: {data: {nev: $('aNev').value.trim(), nyelv}, emailRedirectTo: vissza}});
         if (error) throw error;
         if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error('already registered');
         if (!data.session) renderAuth('be', t('Küldtünk egy megerősítő levelet a(z) {0} címre. Kattints a benne lévő linkre, utána be tudsz lépni.', email));
@@ -822,7 +827,7 @@ navSav.addEventListener('click', async e => {
 // nyelvváltás bárhol (lista, fiók, útvonal, navigáció): az egész oldal átvált
 document.addEventListener('change', e => {
   if (!e.target.matches('select[data-n=nyelv]')) return;
-  nyelvBeallit(e.target.value);
+  nyelvBeallit(e.target.value); nyelvFiokba();
   feliratok(); terkepFeliratok();
   map.attributionControl.removeAttribution(csempe.getAttribution()); csempe.options.attribution = OSM_ATTR(); map.attributionControl.addAttribution(csempe.getAttribution());
   if (nav && ut && ut.start) { const p = nav.marker ? [nav.marker.getLatLng().lat, nav.marker.getLatLng().lng] : ut.start; navRajz(null); navUjratervez(p); }

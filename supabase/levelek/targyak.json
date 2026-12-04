@@ -1,8 +1,8 @@
 {
- "confirm-sign-up": "Erősítsd meg a regisztrációdat – Gördülünk",
- "invite-user": "Meghívást kaptál a Gördülünkbe",
- "magic-link": "Belépési link – Gördülünk",
- "change-email": "Erősítsd meg az új e-mail-címedet – Gördülünk",
- "reset-password": "Új jelszó beállítása – Gördülünk",
- "reauthentication": "Megerősítő kód – Gördülünk"
+ "confirm-sign-up": "Gördülünk – {{$n:=printf \"%v\" .Data.nyelv}}{{if eq $n \"en\"}}Confirm your email{{else if eq $n \"de\"}}E-Mail bestätigen{{else if eq $n \"fr\"}}Confirmez votre e-mail{{else if eq $n \"zh\"}}请确认邮箱{{else}}Erősítsd meg az e-mail-címed{{end}}",
+ "invite-user": "Gördülünk – {{$n:=printf \"%v\" .Data.nyelv}}{{if eq $n \"en\"}}You’re invited{{else if eq $n \"de\"}}Einladung{{else if eq $n \"fr\"}}Invitation{{else if eq $n \"zh\"}}邀请{{else}}Meghívást kaptál{{end}}",
+ "magic-link": "Gördülünk – {{$n:=printf \"%v\" .Data.nyelv}}{{if eq $n \"en\"}}Login link{{else if eq $n \"de\"}}Anmeldelink{{else if eq $n \"fr\"}}Lien de connexion{{else if eq $n \"zh\"}}登录链接{{else}}Belépési link{{end}}",
+ "change-email": "Gördülünk – {{$n:=printf \"%v\" .Data.nyelv}}{{if eq $n \"en\"}}Confirm your new email{{else if eq $n \"de\"}}Neue E-Mail bestätigen{{else if eq $n \"fr\"}}Confirmez le nouvel e-mail{{else if eq $n \"zh\"}}确认新邮箱{{else}}Erősítsd meg az új címed{{end}}",
+ "reset-password": "Gördülünk – {{$n:=printf \"%v\" .Data.nyelv}}{{if eq $n \"en\"}}Set a new password{{else if eq $n \"de\"}}Neues Passwort{{else if eq $n \"fr\"}}Nouveau mot de passe{{else if eq $n \"zh\"}}设置新密码{{else}}Új jelszó beállítása{{end}}",
+ "reauthentication": "Gördülünk – {{$n:=printf \"%v\" .Data.nyelv}}{{if eq $n \"en\"}}Confirmation code{{else if eq $n \"de\"}}Bestätigungscode{{else if eq $n \"fr\"}}Code de confirmation{{else if eq $n \"zh\"}}确认码{{else}}Megerősítő kód{{end}}"
 }

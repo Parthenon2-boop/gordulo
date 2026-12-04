@@ -1,7 +1,87 @@
 <!DOCTYPE html>
-<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meghívást kaptál!</title></head>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gördülünk</title></head>
 <body style="margin:0;padding:0;background:#f2f4f8">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f2f4f8">
+{{ $ny := printf "%v" .Data.nyelv }}{{ if eq $ny "en" }}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f2f4f8">
+<tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#ffffff;border-radius:20px;overflow:hidden;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif">
+<tr><td style="background:#1d2bd8;padding:22px 28px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="vertical-align:middle"><img src="https://gordulunk.hu/ikon-192.png" width="44" height="44" alt="" style="display:block;border-radius:12px"></td>
+<td style="vertical-align:middle;padding-left:12px;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:24px;font-weight:800;color:#ffffff">Gördülünk</td>
+</tr></table>
+<div style="font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;color:#dfe3ff;margin-top:6px">Map of pram-friendly paths</div>
+</td></tr>
+<tr><td style="padding:30px 28px 26px">
+<h1 style="margin:0 0 14px;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;color:#16202a">You’re invited!</h1>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.6;color:#24303c">You have been invited to Gördülünk, the community map of pram-friendly paths.</p><p style="margin:0 0 12px;font-size:16px;line-height:1.6;color:#24303c">Click the button to create your account.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 8px"><tr><td style="border-radius:999px;background:#1d2bd8"><a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;padding:14px 30px;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px">Accept invitation</a></td></tr></table><p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#6b7480">If the button doesn’t work, copy this address into your browser:<br><a href="{{ .ConfirmationURL }}" style="color:#1d2bd8;word-break:break-all">{{ .ConfirmationURL }}</a></p>
+<p style="margin:22px 0 0;font-size:13px;line-height:1.5;color:#6b7480">If you weren’t expecting this email, you can safely ignore it.</p>
+</td></tr>
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e8ebf0;font-size:12px;line-height:1.5;color:#8a939c">
+This email was sent by <a href="https://gordulunk.hu/" style="color:#1d2bd8">Gördülünk</a> because an action was requested with this email address ({{ .Email }}). Questions? Write to suliinfo63@gmail.com.
+</td></tr>
+</table>
+</td></tr></table>
+{{ else if eq $ny "de" }}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f2f4f8">
+<tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#ffffff;border-radius:20px;overflow:hidden;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif">
+<tr><td style="background:#1d2bd8;padding:22px 28px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="vertical-align:middle"><img src="https://gordulunk.hu/ikon-192.png" width="44" height="44" alt="" style="display:block;border-radius:12px"></td>
+<td style="vertical-align:middle;padding-left:12px;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:24px;font-weight:800;color:#ffffff">Gördülünk</td>
+</tr></table>
+<div style="font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;color:#dfe3ff;margin-top:6px">Karte der kinderwagentauglichen Wege</div>
+</td></tr>
+<tr><td style="padding:30px 28px 26px">
+<h1 style="margin:0 0 14px;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;color:#16202a">Du bist eingeladen!</h1>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.6;color:#24303c">Du wurdest zu Gördülünk eingeladen, der Gemeinschaftskarte kinderwagentauglicher Wege.</p><p style="margin:0 0 12px;font-size:16px;line-height:1.6;color:#24303c">Klicke auf den Button, um dein Konto zu erstellen.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 8px"><tr><td style="border-radius:999px;background:#1d2bd8"><a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;padding:14px 30px;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px">Einladung annehmen</a></td></tr></table><p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#6b7480">Falls der Button nicht funktioniert, kopiere diese Adresse in deinen Browser:<br><a href="{{ .ConfirmationURL }}" style="color:#1d2bd8;word-break:break-all">{{ .ConfirmationURL }}</a></p>
+<p style="margin:22px 0 0;font-size:13px;line-height:1.5;color:#6b7480">Falls du diese E-Mail nicht erwartet hast, kannst du sie ignorieren.</p>
+</td></tr>
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e8ebf0;font-size:12px;line-height:1.5;color:#8a939c">
+Diese E-Mail wurde von <a href="https://gordulunk.hu/" style="color:#1d2bd8">Gördülünk</a> gesendet, weil mit dieser E-Mail-Adresse ({{ .Email }}) eine Aktion angefordert wurde. Fragen? Schreib an suliinfo63@gmail.com.
+</td></tr>
+</table>
+</td></tr></table>
+{{ else if eq $ny "fr" }}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f2f4f8">
+<tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#ffffff;border-radius:20px;overflow:hidden;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif">
+<tr><td style="background:#1d2bd8;padding:22px 28px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="vertical-align:middle"><img src="https://gordulunk.hu/ikon-192.png" width="44" height="44" alt="" style="display:block;border-radius:12px"></td>
+<td style="vertical-align:middle;padding-left:12px;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:24px;font-weight:800;color:#ffffff">Gördülünk</td>
+</tr></table>
+<div style="font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;color:#dfe3ff;margin-top:6px">Carte des chemins praticables en poussette</div>
+</td></tr>
+<tr><td style="padding:30px 28px 26px">
+<h1 style="margin:0 0 14px;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;color:#16202a">Vous êtes invité !</h1>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.6;color:#24303c">Vous avez été invité sur Gördülünk, la carte collaborative des chemins praticables en poussette.</p><p style="margin:0 0 12px;font-size:16px;line-height:1.6;color:#24303c">Cliquez sur le bouton pour créer votre compte.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 8px"><tr><td style="border-radius:999px;background:#1d2bd8"><a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;padding:14px 30px;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px">Accepter l’invitation</a></td></tr></table><p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#6b7480">Si le bouton ne fonctionne pas, copiez cette adresse dans votre navigateur :<br><a href="{{ .ConfirmationURL }}" style="color:#1d2bd8;word-break:break-all">{{ .ConfirmationURL }}</a></p>
+<p style="margin:22px 0 0;font-size:13px;line-height:1.5;color:#6b7480">Si vous n’attendiez pas cet e-mail, ignorez-le simplement.</p>
+</td></tr>
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e8ebf0;font-size:12px;line-height:1.5;color:#8a939c">
+Cet e-mail a été envoyé par <a href="https://gordulunk.hu/" style="color:#1d2bd8">Gördülünk</a> car une action a été demandée avec cette adresse e-mail ({{ .Email }}). Des questions ? Écrivez à suliinfo63@gmail.com.
+</td></tr>
+</table>
+</td></tr></table>
+{{ else if eq $ny "zh" }}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f2f4f8">
+<tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#ffffff;border-radius:20px;overflow:hidden;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif">
+<tr><td style="background:#1d2bd8;padding:22px 28px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="vertical-align:middle"><img src="https://gordulunk.hu/ikon-192.png" width="44" height="44" alt="" style="display:block;border-radius:12px"></td>
+<td style="vertical-align:middle;padding-left:12px;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:24px;font-weight:800;color:#ffffff">Gördülünk</td>
+</tr></table>
+<div style="font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;color:#dfe3ff;margin-top:6px">婴儿车友好道路地图</div>
+</td></tr>
+<tr><td style="padding:30px 28px 26px">
+<h1 style="margin:0 0 14px;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;color:#16202a">你收到了邀请！</h1>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.6;color:#24303c">你被邀请加入 Gördülünk——婴儿车友好道路的社区地图。</p><p style="margin:0 0 12px;font-size:16px;line-height:1.6;color:#24303c">点击按钮创建你的账户。</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 8px"><tr><td style="border-radius:999px;background:#1d2bd8"><a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;padding:14px 30px;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px">接受邀请</a></td></tr></table><p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#6b7480">如果按钮无法使用，请将以下地址复制到浏览器中：<br><a href="{{ .ConfirmationURL }}" style="color:#1d2bd8;word-break:break-all">{{ .ConfirmationURL }}</a></p>
+<p style="margin:22px 0 0;font-size:13px;line-height:1.5;color:#6b7480">如果你没有预料到这封邮件，请直接忽略。</p>
+</td></tr>
+<tr><td style="padding:16px 28px 22px;border-top:1px solid #e8ebf0;font-size:12px;line-height:1.5;color:#8a939c">
+此邮件由 <a href="https://gordulunk.hu/" style="color:#1d2bd8">Gördülünk</a> 发送，因为有人使用此邮箱（{{ .Email }}）发起了操作。如有疑问，请写信至 suliinfo63@gmail.com。
+</td></tr>
+</table>
+</td></tr></table>
+{{ else }}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f2f4f8">
 <tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#ffffff;border-radius:20px;overflow:hidden;font-family:'Nunito','Segoe UI',Helvetica,Arial,sans-serif">
 <tr><td style="background:#1d2bd8;padding:22px 28px">
@@ -17,9 +97,9 @@
 <p style="margin:22px 0 0;font-size:13px;line-height:1.5;color:#6b7480">Ha nem számítottál erre a levélre, nyugodtan hagyd figyelmen kívül.</p>
 </td></tr>
 <tr><td style="padding:16px 28px 22px;border-top:1px solid #e8ebf0;font-size:12px;line-height:1.5;color:#8a939c">
-Ezt a levelet a <a href="https://gordulunk.hu/" style="color:#1d2bd8">Gördülünk</a> küldte, mert ezzel az e-mail-címmel ({{ .Email }}) műveletet kezdeményeztek.
-Kérdésed van? Írj a suliinfo63@gmail.com címre.
+Ezt a levelet a <a href="https://gordulunk.hu/" style="color:#1d2bd8">Gördülünk</a> küldte, mert ezzel az e-mail-címmel ({{ .Email }}) műveletet kezdeményeztek. Kérdésed van? Írj a suliinfo63@gmail.com címre.
 </td></tr>
 </table>
 </td></tr></table>
+{{ end }}
 </body></html>
