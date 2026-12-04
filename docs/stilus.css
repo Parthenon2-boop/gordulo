@@ -252,7 +252,7 @@ html.sotet .leaflet-container{background:#1a2026}
 @keyframes jforog{to{transform:rotate(360deg)}}
 .jelk .rug{animation:jrug .45s ease-in-out infinite alternate}
 @keyframes jrug{to{transform:translateY(-1.2px)}}
-.jelk .lang{transform-box:fill-box;transform-origin:100% 50%;animation:jlang .16s ease-in-out infinite alternate}
+.jelk .lang{transform-box:fill-box;transform-origin:0% 50%;animation:jlang .16s ease-in-out infinite alternate}
 @keyframes jlang{from{transform:scaleX(.78);opacity:.8}to{transform:scaleX(1.08);opacity:1}}
 .jelk .lang2{transform-box:fill-box;transform-origin:50% 0;animation:jlang2 .14s ease-in-out infinite alternate}
 @keyframes jlang2{from{transform:scaleY(.7)}to{transform:scaleY(1.12)}}
