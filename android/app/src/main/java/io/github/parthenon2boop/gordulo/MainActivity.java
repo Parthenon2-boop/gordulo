@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -36,7 +37,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle allapot) {
         super.onCreate(allapot);
         web = new WebView(this);
-        web.setBackgroundColor(Color.WHITE);
+        boolean sotet = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        web.setBackgroundColor(sotet ? Color.rgb(18, 22, 26) : Color.WHITE);
         setContentView(web);
 
         WebSettings s = web.getSettings();

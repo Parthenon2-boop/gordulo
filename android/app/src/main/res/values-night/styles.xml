@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- sötét telefonbeállításnál: a weboldal „Automatikus” stílusa is sötétre vált (prefers-color-scheme) -->
+    <style name="Gordulo" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#7d87ff</item>
+        <item name="android:colorPrimaryDark">#12161a</item>
+        <item name="android:colorAccent">#7d87ff</item>
+        <item name="android:statusBarColor">#12161a</item>
+        <item name="android:navigationBarColor">#12161a</item>
+        <item name="android:windowBackground">#12161a</item>
+    </style>
+</resources>
