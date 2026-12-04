@@ -107,7 +107,15 @@ button.chip[aria-pressed=true]{background:var(--acc);color:var(--accink);border-
 .box{padding:14px;border-radius:14px;background:var(--soft);margin-top:12px}
 .leaflet-container{font:inherit}
 .lapfej{display:none}
+/* oldalra csukás: fül a térkép jobb szélén */
+.oldalgomb{position:absolute;right:0;top:140px;z-index:650;min-height:44px;min-width:36px;padding:0 10px;border:1px solid var(--line);border-right:0;border-radius:12px 0 0 12px;background:var(--bg);color:var(--acc);font-weight:800;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.oldalgomb[aria-expanded=true]{font-size:22px;line-height:1;padding:0 8px}
+main.csukva{grid-template-columns:minmax(0,1fr) 0}
+main.csukva>aside{display:none}
+main.lapnyitva .oldalgomb{display:none}
 @media(max-width:760px){
+  .oldalgomb{top:8px;right:calc(14px + min(46vw,210px));border-right:1px solid var(--line);border-radius:12px;min-height:40px}
+  main.csukva .oldalgomb{right:0;border-right:0;border-radius:12px 0 0 12px}
   /* telefonon a térkép tölti ki a képernyőt, a panel rajta lebeg */
   main{display:block;position:relative}
   .mapw{position:absolute;inset:0}

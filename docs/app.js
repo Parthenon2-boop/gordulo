@@ -31,6 +31,9 @@ const latszik = it => HELYEK[it.tipus] ? flt[it.tipus] : flt[it.allapot];
 const items = new Map(), layers = new Map();
 const $ = id => document.getElementById(id);
 const panel = $('panel');
+// a lista oldalra becsukható (a térkép szélén egy fül marad); a választás megmarad
+let csukva = false;
+try { csukva = localStorage.getItem('gordulo-csukva') === '1'; } catch (e) {}
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const starStr = v => [1, 2, 3, 4, 5].map(i => i <= Math.round(v || 0) ? '★' : '<span class="off">★</span>').join('');
 const fotoUrl = p => p ? sb.storage.from('fotok').getPublicUrl(p).data.publicUrl : '';
@@ -629,6 +632,17 @@ function render() {
   // telefonon: lista = kis doboz a térkép szélén; minden más (és a kinagyított lista) = nagy lap
   panel.classList.toggle('nagy', view !== 'list' || nagyLista);
   panel.classList.toggle('uj', adding);
+  // oldalra csukás: csak a lista csukható be; ha valami megnyílik (részletek, új jelölés), a panel előjön
+  const rejt = csukva && view === 'list' && !nagyLista;
+  const fo = document.querySelector('main'), volt = fo.classList.contains('csukva');
+  fo.classList.toggle('csukva', rejt);
+  fo.classList.toggle('lapnyitva', view !== 'list' || nagyLista);
+  const ob = $('oldalBtn');
+  ob.textContent = rejt ? '◂ Jelölések' : '▸';
+  ob.title = rejt ? 'Jelöléslista megnyitása' : 'Jelöléslista becsukása oldalra';
+  ob.setAttribute('aria-label', ob.title);
+  ob.setAttribute('aria-expanded', String(!rejt));
+  if (volt !== rejt) setTimeout(() => map.invalidateSize(), 0);
   if (view === 'list') renderList();
   else if (view === 'detail') renderDetail();
   else if (view === 'new') renderNew();
@@ -636,6 +650,12 @@ function render() {
   else if (view === 'mod') renderMod();
   else if (view === 'telefon') renderTelefon();
 }
+
+$('oldalBtn').addEventListener('click', () => {
+  csukva = !document.querySelector('main').classList.contains('csukva');
+  try { localStorage.setItem('gordulo-csukva', csukva ? '1' : '0'); } catch (e) {}
+  render();
+});
 
 /* indulás */
 (async () => {
