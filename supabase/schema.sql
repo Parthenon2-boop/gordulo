@@ -232,3 +232,22 @@ grant insert (tipus, uzenet, email, nyelv, oldal) on public.visszajelzesek to an
 grant select on public.visszajelzesek to authenticated;
 grant update (kesz) on public.visszajelzesek to authenticated;
 
+
+-- 2026-12-05: e-mail-értesítés új visszajelzésről (Apps Script webalkalmazás a parthenon841 fiókban, MailApp)
+-- A titkos kulcs (TITOK) csak az adatbázisban és az Apps Scriptben van, a tárolóba nem kerül.
+create extension if not exists pg_net with schema extensions;
+create or replace function public.vj_ertesit() returns trigger
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform net.http_post(
+    url := 'https://script.google.com/macros/s/AKfycby0464ZmUKsL33AD75HGDstv8HmFTjxhFmwuhVHU36U0ZHhaYV6yBP59uhKKeK6oC-Phg/exec',
+    body := jsonb_build_object('titok', 'TITOK_HELYE', 'id', new.id, 'letrehozva', new.letrehozva, 'tipus', new.tipus,
+      'uzenet', new.uzenet, 'email', new.email, 'nyelv', new.nyelv, 'oldal', new.oldal, 'belepett', new.user_id is not null),
+    headers := '{"Content-Type": "application/json"}'::jsonb);
+  return new;
+exception when others then
+  return new;   -- az értesítés hibája ne akadályozza a beküldést
+end $$;
+revoke execute on function public.vj_ertesit() from public, anon, authenticated;
+drop trigger if exists vj_ertesit on public.visszajelzesek;
+create trigger vj_ertesit after insert on public.visszajelzesek for each row execute function public.vj_ertesit();
