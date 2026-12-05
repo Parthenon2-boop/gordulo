@@ -35,6 +35,8 @@ async function jelolesLista() {
   if (jSzur.mod === 'rejtett') q = q.eq('rejtett', true);
   if (jSzur.mod === 'jelentett') q = q.in('id', jelentettIds.length ? jelentettIds : ['00000000-0000-0000-0000-000000000000']);
   if (jSzur.mod === 'marnem') q = q.gt('mar_nem_db', 0);
+  if (jSzur.mod === 'regi') q = q.lt('utoljara_megerositve', new Date(Date.now() - 90 * 86400e3).toISOString()).eq('rejtett', false);
+  if (jSzur.mod === 'partner') q = q.eq('partner', true);
   const {data, count, error} = await q.order('modositva', {ascending: false}).range(jSzur.lap * J_LAP, jSzur.lap * J_LAP + J_LAP - 1);
   if (error) return $t().innerHTML = `<p class="ures">Hiba: ${tEsc(error.message)}</p>`;
   const opt = (o, v) => Object.entries(o).map(([k, s]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${s}</option>`).join('');
@@ -45,12 +47,15 @@ async function jelolesLista() {
       <input type="text" id="jQ" placeholder="Keresés névre…" value="${tEsc(jSzur.q)}" style="flex:1;min-width:180px">
       <select id="jTipus" class="valaszt"><option value="">Minden típus</option>${opt(J_TIPUS, jSzur.tipus)}</select>
       <select id="jAllapot" class="valaszt"><option value="">Minden állapot</option>${opt({g: '🟢 Jó', y: '🟡 Közepes', r: '🔴 Rossz'}, jSzur.allapot)}</select>
-      <select id="jMod" class="valaszt"><option value="">Mind</option>${opt({jelentett: '🚩 Jelentettek', rejtett: '🙈 Rejtettek', marnem: '⚠️ „Már nem így van” jelzéssel'}, jSzur.mod)}</select>
+      <select id="jMod" class="valaszt"><option value="">Mind</option>${opt({jelentett: '🚩 Jelentettek', rejtett: '🙈 Rejtettek', marnem: '⚠️ „Már nem így van” jelzéssel', regi: '🕰️ 90 napja nem megerősített', partner: '⭐ Partnerek'}, jSzur.mod)}</select>
       <button class="btn" type="submit">Szűrés</button></form>
     ${jSzur.szerzo ? `<p class="sor" style="margin:10px 0 0">Csak <b>${tEsc(jSzur.szerzoNev || '')}</b> jelölései <button class="btn kicsi" type="button" data-mindenki="1">✕ Mindenkié</button></p>` : ''}
-    ${data.length ? `<table class="tabla"><thead><tr><th></th><th>Név</th><th>Típus / állapot</th><th>Szerző</th><th>Módosítva</th><th></th></tr></thead><tbody>
-    ${data.map(j => `<tr data-sor="j-${j.id}"${j.rejtett ? ' style="opacity:.6"' : ''}><td><div class="bk" style="${j.foto_ut ? `background-image:url('${tEsc(fotoUrlA(j.foto_ut))}')` : ''}"></div></td>
-      <td><b>${tEsc(j.nev)}</b><div class="sor" style="gap:4px;margin-top:2px">${j.rejtett ? '<span class="cimke piros">Rejtett</span>' : ''}${jelentettIds.includes(j.id) ? '<span class="cimke piros">🚩 Jelentve</span>' : ''}${j.mar_nem_db ? `<span class="cimke">⚠️ Már nem így van: ${j.mar_nem_db}</span>` : ''}${j.hozzaszolas_db ? `<span class="cimke">💬 ${j.hozzaszolas_db}</span>` : ''}</div></td>
+    <div class="sor" id="tomeges" hidden style="margin-top:12px;padding:8px 12px;border-radius:12px;background:var(--soft)"><b id="tDb"></b>
+      <button class="btn kicsi" type="button" data-tomeg="elrejt">🙈 Elrejt</button><button class="btn kicsi" type="button" data-tomeg="megjelenit">👁️ Megjelenít</button>
+      <button class="btn kicsi vesz" type="button" data-tomeg="torol">Töröl</button><button class="btn kicsi" type="button" data-tomeg="semmi">Kijelölés megszüntetése</button></div>
+    ${data.length ? `<table class="tabla"><thead><tr><th style="width:28px"><input type="checkbox" id="mind" title="Mind kijelölése ezen az oldalon" style="width:18px;height:18px"></th><th></th><th>Név</th><th>Típus / állapot</th><th>Szerző</th><th>Módosítva</th><th></th></tr></thead><tbody>
+    ${data.map(j => `<tr data-sor="j-${j.id}"${j.rejtett ? ' style="opacity:.6"' : ''}><td><input type="checkbox" data-jkij="${j.id}" style="width:18px;height:18px"></td><td><div class="bk" style="${j.foto_ut ? `background-image:url('${tEsc(fotoUrlA(j.foto_ut))}')` : ''}"></div></td>
+      <td><b>${tEsc(j.nev)}</b><div class="sor" style="gap:4px;margin-top:2px">${j.rejtett ? '<span class="cimke piros">Rejtett</span>' : ''}${j.partner ? '<span class="cimke zold">⭐ Partner</span>' : ''}${jelentettIds.includes(j.id) ? '<span class="cimke piros">🚩 Jelentve</span>' : ''}${j.mar_nem_db ? `<span class="cimke">⚠️ Már nem így van: ${j.mar_nem_db}</span>` : ''}${j.hozzaszolas_db ? `<span class="cimke">💬 ${j.hozzaszolas_db}</span>` : ''}</div></td>
       <td>${J_TIPUS[j.tipus] || j.tipus}<div class="seged"><span style="color:${J_SZIN[j.allapot]}">●</span> ${tEsc(jSt(j.tipus, j.allapot))}</div></td>
       <td>${tEsc(j.szerzo_nev)}</td><td class="mute">${datum(j.modositva)}</td>
       <td class="gombok"><a class="btn kicsi" href="./#j=${j.id}" target="_blank">Térképen</a>
@@ -66,9 +71,32 @@ async function jelolesLista() {
     Object.assign(jSzur, {q: $('jQ').value.trim(), tipus: $('jTipus').value, allapot: $('jAllapot').value, mod: $('jMod').value, lap: 0});
     jelolesLista();
   };
+  // tömeges műveletek a kijelölt sorokon
+  const kijelolt = () => [...$t().querySelectorAll('[data-jkij]:checked')].map(c => c.dataset.jkij);
+  const tFrissit = () => { const n = kijelolt().length; $('tomeges').hidden = !n; $('tDb').textContent = `${n} kijelölve:`; };
+  $t().onchange = e => {
+    if (e.target.id === 'mind') $t().querySelectorAll('[data-jkij]').forEach(c => { if (!c.closest('tr').hidden) c.checked = e.target.checked; });
+    if (e.target.id === 'mind' || e.target.dataset.jkij) tFrissit();
+  };
   $t().onclick = async e => {
     const g = e.target.closest('button'); if (!g) return;
     const d = g.dataset;
+    if (d.tomeg) {
+      const ids = kijelolt(); if (!ids.length) return;
+      if (d.tomeg === 'semmi') { $t().querySelectorAll('[data-jkij], #mind').forEach(c => c.checked = false); return tFrissit(); }
+      if (d.tomeg === 'torol') {
+        const fotok = data.filter(x => ids.includes(x.id) && x.foto_ut).map(x => x.foto_ut);
+        torolVisszavonhato(ids.map(i => 'j-' + i), `${ids.length} jelölés törölve.`, async () => {
+          const {error} = await tsb.from('jelolesek').delete().in('id', ids);
+          if (error) return error;
+          if (fotok.length) await tsb.storage.from('fotok').remove(fotok);
+        });
+        $t().querySelectorAll('[data-jkij], #mind').forEach(c => c.checked = false); return tFrissit();
+      }
+      const rejt = d.tomeg === 'elrejt';
+      const {error} = await tsb.from('jelolesek').update({rejtett: rejt}).in('id', ids);
+      return error ? uzen(error.message, true) : (uzen(`${ids.length} jelölés ${rejt ? 'elrejtve' : 'újra látható'}.`), jelolesLista());
+    }
     if (d.gyors) { Object.assign(jSzur, {q: '', tipus: '', allapot: '', mod: d.gyors, lap: 0}); return jelolesLista(); }
     if (d.lap) { jSzur.lap = +d.lap; return jelolesLista(); }
     if (d.mindenki) { jSzur.szerzo = ''; jSzur.lap = 0; return jelolesLista(); }
@@ -131,6 +159,16 @@ async function jelolesSzerk(id) {
         <div class="seged">Pontosabb helyet Google Térképről is másolhatsz (jobb klikk a helyre). <a href="https://www.openstreetmap.org/?mlat=${j.geom.coordinates[1]}&mlon=${j.geom.coordinates[0]}#map=18/${j.geom.coordinates[1]}/${j.geom.coordinates[0]}" target="_blank" rel="noopener">Megnézem OSM-en</a></div>`
         : `<p class="seged">Útszakasz: ${j.geom.coordinates.length} pont. Az útvonal alakját a térképen lehet újrarajzolni.</p>`}
       <label class="csek"><input type="checkbox" id="jRejtett" ${j.rejtett ? 'checked' : ''}> Rejtett (csak a szerző és a moderátorok látják)</label>
+      <div style="border:1px solid var(--line);border-radius:14px;padding:4px 14px 14px;margin-top:16px">
+        <label class="csek"><input type="checkbox" id="jPartner" ${j.partner ? 'checked' : ''}> ⭐ Bababarát partner</label>
+        <div class="seged">A térképen arany kerettel és „Bababarát partner” jelvénnyel látszik, a saját leírásával és linkjével.</div>
+        <div id="partnerMezok" ${j.partner ? '' : 'hidden'}>
+          <label class="f" for="pLeiras">Partner bemutatkozása</label><textarea id="pLeiras" rows="3" maxlength="500" placeholder="pl. Babakocsival is kényelmes kávézó, pelenkázóval és etetőszékkel.">${tEsc(j.partner_info?.leiras || '')}</textarea>
+          <label class="f" for="pKedv">Kedvezmény Gördülünk-felhasználóknak <span class="mute" style="font-weight:400">(nem kötelező)</span></label><input type="text" id="pKedv" maxlength="120" value="${tEsc(j.partner_info?.kedvezmeny || '')}" placeholder="pl. 10% a babaételekre">
+          <label class="f" for="pLink">Weboldal</label><input type="text" id="pLink" maxlength="300" value="${tEsc(j.partner_info?.link || '')}" placeholder="https://…">
+          <label class="f">Logó</label><div class="borito"><div class="bk" id="pLogo" style="aspect-ratio:1;width:90px;background-size:contain"></div><div class="sor">
+            <button class="btn kicsi" type="button" id="pLogoFel">📷 Feltöltés</button><button class="btn kicsi" type="button" id="pLogoLe">Eltávolítás</button></div></div>
+        </div></div>
     </div>
     <div><h3 style="margin:16px 0 6px">💬 Hozzászólások (${(hsz || []).length})</h3><div id="jHsz"></div></div></div>`;
 
@@ -154,6 +192,13 @@ async function jelolesSzerk(id) {
       : '<p class="mute">Nincs hozzászólás.</p>';
   };
   allapotok(); cimkek(); foto(); hozzaszolasok();
+  let pLogo = j.partner_info?.logo || null;
+  const logo = () => { $('pLogo').style.backgroundImage = pLogo ? `url('${kepUrl(pLogo)}')` : ''; };
+  logo();
+  $('jPartner').onchange = () => { $('partnerMezok').hidden = !$('jPartner').checked; valt(); };
+  ['pLeiras', 'pKedv', 'pLink'].forEach(k => $(k).addEventListener('input', () => valt()));
+  $('pLogoFel').onclick = async () => { const [f] = await fajlValaszt(false); if (!f) return; try { pLogo = await feltolt(f, 'partnerek'); logo(); valt(); } catch (e) { uzen(e.message, true); } };
+  $('pLogoLe').onclick = () => { pLogo = null; logo(); valt(); };
   const valt = () => { piszkos = true; };
   ['jNev', 'jLeiras', 'jAll', 'jRejtett', 'jLat', 'jLng'].forEach(k => $(k)?.addEventListener('input', valt));
   $('jTip').onchange = () => { d.tipus = $('jTip').value; allapotok(); cimkek(); valt(); };
@@ -170,6 +215,9 @@ async function jelolesSzerk(id) {
     const adat = {nev: $('jNev').value.trim(), tipus: d.tipus, allapot: $('jAll').value, cimkek: d.cimkek,
       leiras: $('jLeiras').value.trim() || null, rejtett: $('jRejtett').checked};
     if (adat.nev.length < 2) return uzen('A név legalább 2 karakter legyen.', true);
+    adat.partner = $('jPartner').checked;
+    let pl = $('pLink').value.trim(); if (pl && !/^https?:\/\//.test(pl)) pl = 'https://' + pl;
+    adat.partner_info = adat.partner ? {leiras: $('pLeiras').value.trim() || null, kedvezmeny: $('pKedv').value.trim() || null, link: pl || null, logo: pLogo} : null;
     if (pont) {
       const lat = +$('jLat').value, lng = +$('jLng').value;
       if (!(lat > 45.5 && lat < 48.7 && lng > 16 && lng < 23)) return uzen('A hely Magyarországon kívül esik – ellenőrizd a koordinátákat.', true);
@@ -212,7 +260,7 @@ async function jelolesSzerk(id) {
     const l = e.target.closest('[data-lezar]'); if (!l) return;
     const {error} = await tsb.from('jelentesek').update({lezarva: true}).eq('id', l.dataset.lezar);
     if (error) return uzen(error.message, true);
-    l.closest('.sor').remove(); uzen('Jelentés lezárva.');
+    l.closest('.sor').remove(); uzen('Jelentés lezárva.'); fulJelvenyek();
   };
 }
 

@@ -27,7 +27,7 @@ async function felhasznalok() {
   const q = fSzur.q.toLowerCase();
   const lista = data.filter(u => (!q || (u.email || '').toLowerCase().includes(q) || (u.nev || '').toLowerCase().includes(q))
     && (!fSzur.mod || ({aktiv: () => aktiv(u, 30), inaktiv: () => !aktiv(u, 30), uj: () => reg(u.regisztralt) < 7 * NAP,
-      hozzajarult: () => u.jelolesek > 0 || u.hozzaszolasok > 0, megerositetlen: () => !u.megerositve, moderator: () => u.moderator}[fSzur.mod] || (() => true))()));
+      hozzajarult: () => u.jelolesek > 0 || u.hozzaszolasok > 0, tiltott: () => u.tiltva, megerositetlen: () => !u.megerositve, moderator: () => u.moderator}[fSzur.mod] || (() => true))()));
   const k = (szam, cim, mod) => `<button type="button" class="stat" data-mod="${mod}" ${fSzur.mod === mod ? 'aria-pressed="true"' : ''}><b>${szam}</b><span>${cim}</span></button>`;
   $t().innerHTML = `<style>.statok{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
     .stat{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg);text-align:left;cursor:pointer;display:flex;flex-direction:column}
@@ -38,12 +38,12 @@ async function felhasznalok() {
     <div class="statok">${k(stat.osszes, 'regisztrált', '')}${k(stat.het, 'aktív az elmúlt 7 napban', 'aktiv')}${k(stat.honap, 'aktív az elmúlt 30 napban', 'aktiv')}
       ${k(stat.uj, 'új az elmúlt 7 napban', 'uj')}${k(stat.hozzajarult, 'jelölt vagy hozzászólt', 'hozzajarult')}${k(stat.megerositetlen, 'nem erősítette meg az e-mailt', 'megerositetlen')}</div>
     <form class="sor" id="fSzuro"><input type="text" id="fQ" placeholder="Keresés névre vagy e-mailre…" value="${tEsc(fSzur.q)}" style="flex:1;min-width:200px">
-      <select id="fMod" class="valaszt"><option value="">Mindenki</option>${Object.entries({aktiv: 'Aktív (30 nap)', inaktiv: 'Inaktív (30 napja nem)', uj: 'Új (7 nap)', hozzajarult: 'Jelölt / hozzászólt', megerositetlen: 'Megerősítetlen e-mail', moderator: 'Moderátorok'}).map(([v, s]) => `<option value="${v}" ${fSzur.mod === v ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      <select id="fMod" class="valaszt"><option value="">Mindenki</option>${Object.entries({aktiv: 'Aktív (30 nap)', inaktiv: 'Inaktív (30 napja nem)', uj: 'Új (7 nap)', hozzajarult: 'Jelölt / hozzászólt', megerositetlen: 'Megerősítetlen e-mail', moderator: 'Moderátorok', tiltott: '🚫 Kitiltottak'}).map(([v, s]) => `<option value="${v}" ${fSzur.mod === v ? 'selected' : ''}>${s}</option>`).join('')}</select>
       <button class="btn" type="submit">Szűrés</button></form>
     <p class="seged">Aktív = az elmúlt 30 napban belépett, jelölt, hozzászólt, értékelt vagy megerősített valamit. ${lista.length} találat.</p>
     <table class="tabla"><thead><tr><th></th><th>Név / e-mail</th><th>Regisztrált</th><th>Utoljára aktív</th><th>Jelölés / hsz.</th><th></th></tr></thead><tbody>
     ${lista.map(u => `<tr><td>${typeof avKod === 'function' && avKod(u.avatar) ? avatarSvg(u.avatar, 40) : '<div style="width:40px;height:40px;border-radius:50%;background:var(--soft)"></div>'}</td>
-      <td><b>${tEsc(u.nev || '–')}</b> ${u.moderator ? '<span class="cimke zold">Moderátor</span>' : ''} ${u.megerositve ? '' : '<span class="cimke piros">Nem megerősített</span>'}
+      <td><b>${tEsc(u.nev || '–')}</b> ${u.moderator ? '<span class="cimke zold">Moderátor</span>' : ''} ${u.megerositve ? '' : '<span class="cimke piros">Nem megerősített</span>'} ${u.tiltva ? '<span class="cimke piros">🚫 Kitiltva</span>' : ''}
         <div class="seged">${tEsc(u.email || '')}</div></td>
       <td class="mute">${datum(u.regisztralt)}</td>
       <td><span class="pont" style="background:${aktiv(u, 7) ? 'var(--g)' : aktiv(u, 30) ? '#e39b0f' : 'var(--line)'}"></span>${mikorRel(u.utolso_aktivitas)}
@@ -51,7 +51,8 @@ async function felhasznalok() {
       <td>${u.jelolesek} / ${u.hozzaszolasok}</td>
       <td class="gombok">${u.jelolesek ? `<button class="btn kicsi" type="button" data-jelolesei="${u.id}" data-nev="${tEsc(u.nev || '')}">Jelölései</button>` : ''}
         <button class="btn kicsi" type="button" data-akt="${u.id}" data-nev="${tEsc(u.nev || '')}">📈 Aktivitás</button>
-        ${u.id === user.id ? '' : `<button class="btn kicsi" type="button" data-admin="${u.id}" data-nev="${tEsc(u.nev || u.email || '')}" data-ertek="${!u.moderator}">${u.moderator ? 'Admin jog elvétele' : '⭐ Admin jog'}</button>`}
+        ${u.id === user.id || u.moderator ? '' : `<button class="btn kicsi${u.tiltva ? '' : ' vesz'}" type="button" data-tilt="${u.id}" data-nev="${tEsc(u.nev || u.email || '')}" data-ertek="${!u.tiltva}">${u.tiltva ? 'Tiltás feloldása' : '🚫 Kitiltás'}</button>`}
+        ${u.id === user.id || u.tiltva ? '' : `<button class="btn kicsi" type="button" data-admin="${u.id}" data-nev="${tEsc(u.nev || u.email || '')}" data-ertek="${!u.moderator}">${u.moderator ? 'Admin jog elvétele' : '⭐ Admin jog'}</button>`}
         ${u.email ? `<button class="btn kicsi" type="button" data-jelszo="${tEsc(u.email)}">🔑 Új jelszó</button>` : ''}</td></tr>`).join('')}
     </tbody></table>`;
   $('fSzuro').onsubmit = e => { e.preventDefault(); fSzur.q = $('fQ').value.trim(); fSzur.mod = $('fMod').value; felhasznalok(); };
@@ -67,6 +68,7 @@ async function felhasznalok() {
       uzen(`Jelszó-visszaállító levél elküldve: ${b.dataset.jelszo}. A linkre kattintva ő maga ad meg új jelszót – te nem látod.`);
     }
     if (b.dataset.akt) { Object.assign(aSzur, {user: b.dataset.akt, userNev: b.dataset.nev || 'Névtelen', tipus: ''}); ful = 'aktivitas'; return foOldal(); }
+    if (b.dataset.tilt) return tiltas(b.dataset.tilt, b.dataset.nev, b.dataset.ertek === 'true', b);
     if (b.dataset.admin) return adminJog(b.dataset.admin, b.dataset.nev, b.dataset.ertek === 'true', b);
     if (b.dataset.jelolesei !== undefined) { Object.assign(jSzur, {q: '', tipus: '', allapot: '', mod: '', lap: 0, szerzo: b.dataset.jelolesei, szerzoNev: b.dataset.nev}); ful = 'jelolesek'; foOldal(); }
   };
@@ -142,6 +144,21 @@ async function adminJog(id, nev, ertek, gomb) {
   clearTimeout(uzen.t); uzen.t = setTimeout(() => u.hidden = true, 7000);
   $('visszavon').onclick = async () => {
     const {error: e2} = await tsb.rpc('admin_moderator', {p_id: id, p_ertek: !ertek});
+    e2 ? uzen(e2.message, true) : (uzen('Visszavonva.'), felhasznalok());
+  };
+}
+
+/* ---------- kitiltás (public.admin_tiltas): a kitiltott felhasználó csak olvasni tud – nem jelölhet, nem szólhat hozzá, nem értékelhet ---------- */
+async function tiltas(id, nev, ertek, gomb) {
+  gomb.disabled = true;
+  const {error} = await tsb.rpc('admin_tiltas', {p_id: id, p_ertek: ertek});
+  if (error) { gomb.disabled = false; return uzen(/function/i.test(error.message) ? 'Futtasd le a 2026-12-05_fejlesztesek.sql fájlt.' : error.message, true); }
+  felhasznalok();
+  const u = $('uzenet'); u.className = 'uzenet'; u.hidden = false;
+  u.innerHTML = `${tEsc(nev)}: ${ertek ? 'kitiltva – mostantól csak olvasni tud' : 'tiltás feloldva'}. <button type="button" id="visszavon" style="margin-left:10px;border:0;border-radius:14px;padding:4px 12px;font-weight:800;cursor:pointer;background:var(--bg);color:var(--ink)">↩️ Visszavonás</button>`;
+  clearTimeout(uzen.t); uzen.t = setTimeout(() => u.hidden = true, 7000);
+  $('visszavon').onclick = async () => {
+    const {error: e2} = await tsb.rpc('admin_tiltas', {p_id: id, p_ertek: !ertek});
     e2 ? uzen(e2.message, true) : (uzen('Visszavonva.'), felhasznalok());
   };
 }

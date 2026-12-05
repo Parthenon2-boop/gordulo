@@ -37,7 +37,7 @@ async function visszajelzesek() {
     if (d.szur) { vjSzur.mod = d.szur; return visszajelzesek(); }
     if (d.kesz) {
       const {error} = await tsb.from('visszajelzesek').update({kesz: d.ertek === 'true'}).eq('id', d.kesz);
-      return error ? uzen(error.message, true) : (uzen(d.ertek === 'true' ? 'Lezárva.' : 'Újranyitva.'), visszajelzesek());
+      return error ? uzen(error.message, true) : (uzen(d.ertek === 'true' ? 'Lezárva.' : 'Újranyitva.'), visszajelzesek(), fulJelvenyek());
     }
     if (d.valasz) {
       const v = data.find(x => String(x.id) === d.valasz), szoveg = $('vjV' + v.id).value.trim();
@@ -56,7 +56,7 @@ async function visszajelzesek() {
         location.href = `mailto:${v.email}?subject=${targy}&body=${torzs}`;
         u += ' A levelet a megnyíló levelezőben küldd el.';
       }
-      uzen(u); visszajelzesek();
+      uzen(u); visszajelzesek(); fulJelvenyek();
     }
   };
 }

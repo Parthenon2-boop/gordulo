@@ -1,0 +1,35 @@
+name: Hírek statikus oldalai
+
+# Óránként a megjelent hírekből kész HTML-oldalakat ír (docs/hirek/<slug>.html) a Google-nek és a
+# Facebook-megosztásnak, és frissíti a sitemap.xml-t. Csak akkor commitol, ha változott valami.
+on:
+  schedule:
+    - cron: '7 * * * *'      # minden óra 7. percében
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hirek-statikus
+  cancel-in-progress: false
+
+jobs:
+  frissit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Oldalak készítése
+        run: python tools/hirek_statikus.py
+      - name: Feltöltés, ha változott
+        run: |
+          git add -A docs/hirek docs/sitemap.xml
+          if git diff --cached --quiet; then echo "Nincs változás."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Hírek statikus oldalai ($(date +%F' '%H:%M))"
+          git pull --rebase
+          git push

@@ -52,6 +52,7 @@ const hibaSzoveg = e => {
   if (/already registered/i.test(m)) return t('Ezzel az e-mail-címmel már regisztráltak. Lépj be, vagy kérj új jelszót.');
   if (/Password should be at least/i.test(m)) return t('A jelszó legalább 6 karakter legyen.');
   if (/rate limit/i.test(m)) return t('Túl sok próbálkozás, kérlek várj egy kicsit.');
+  if (profil?.tiltva && /row-level security|permission denied|42501/i.test(m + (e?.code || ''))) return t('A fiókod korlátozva van: a moderátor letiltotta az új jelöléseket és hozzászólásokat.');
   if (/Magyarországon kívül/.test(m)) return t('A jelölés Magyarországon kívül esik.');
   if (/Failed to fetch|NetworkError/i.test(m)) return t('Nincs internetkapcsolat, vagy a szerver nem érhető el.');
   return t('Hiba történt: ') + m;
@@ -139,8 +140,8 @@ const CSEPP = '<path d="M0 -37 C-3 -32 -7.5 -27.5 -7.5 -22.5 A7.5 7.5 0 0 0 7.5 
 // liftfülke fel-le nyíllal
 const LIFT = '<rect x="-8" y="-35" width="16" height="18" rx="2.5" fill="#fff"/><path d="M0 -32.5 L4 -28 H-4Z M0 -19.5 L4 -24 H-4Z" fill="var(--pinc)"/>';
 const IKON = {jatszoter: HINTA, pelenkazo: CUMI, szoptato: CSEPP, lift: LIFT};
-const pinIcon = (st, on, fajta, regi) => L.divIcon({
-  className: 'pin' + (on ? ' on' : '') + (regi ? ' regi' : ''),
+const pinIcon = (st, on, fajta, regi, partner) => L.divIcon({
+  className: 'pin' + (on ? ' on' : '') + (regi && !partner ? ' regi' : '') + (partner ? ' partner' : ''),
   iconSize: IKON[fajta] ? [34, 44] : [30, 40], iconAnchor: IKON[fajta] ? [17, 44] : [15, 40],
   html: IKON[fajta] ? `<svg width="34" height="44" viewBox="-17 -44 34 44" style="--pinc:${COL[st]}"><path d="M0 0 C-8 -10 -16 -17 -16 -26 A16 16 0 1 1 16 -26 C16 -17 8 -10 0 0Z" fill="${COL[st]}" stroke="#fff" stroke-width="2.5"/><g transform="translate(0 -1)">${IKON[fajta]}</g></svg>`
   : `<svg width="30" height="40" viewBox="-15 -40 30 40"><path d="M0 0 C-8 -10 -14 -17 -14 -25 A14 14 0 1 1 14 -25 C14 -17 8 -10 0 0Z" fill="${COL[st]}" stroke="#fff" stroke-width="2.5"/><circle cy="-25" r="5" fill="#fff"/></svg>`
@@ -171,7 +172,7 @@ function drawItem(it) {
   if (it.osm) {
     lay = L.marker(ll(it.geom.coordinates), {icon: osmIcon(on, it.tipus), title: it.nev, zIndexOffset: on ? 1000 : -500, keyboard: true});
   } else if (it.tipus !== 'szakasz') {
-    lay = L.marker(ll(it.geom.coordinates), {icon: pinIcon(it.allapot, on, it.tipus, elavult(it)), title: it.nev, zIndexOffset: on ? 1000 : 0, keyboard: true});
+    lay = L.marker(ll(it.geom.coordinates), {icon: pinIcon(it.allapot, on, it.tipus, elavult(it), it.partner), title: it.nev, zIndexOffset: on ? 1000 : it.partner ? 500 : 0, keyboard: true});
   } else {
     lay = L.polyline(it.geom.coordinates.map(ll), {color: COL[it.allapot], weight: on ? 11 : 7, opacity: elavult(it) && !on ? .35 : .9, dashArray: elavult(it) ? '10 10' : null, lineCap: 'round', lineJoin: 'round'});
   }
@@ -427,13 +428,15 @@ function renderAuth(mode = 'be', uzenet = '') {
     <p class="msg" id="aMsg"></p>
     <div class="row"><button class="btn pri" type="button" data-act="nevMent">${t('Név mentése')}</button><button class="btn" type="button" data-act="kilep">${t('Kilépés')}</button></div>
     <h3>${t('Saját jelöléseim')}</h3><div id="sajatL"><p class="small">${t('Betöltés…')}</p></div>
+    ${profil?.tiltva ? `<p class="box" style="outline:2px solid var(--r)">🚫 ${t('A fiókod korlátozva van: a moderátor letiltotta az új jelöléseket és hozzászólásokat.')}${profil.tiltas_oka ? ' ' + esc(profil.tiltas_oka) : ''}</p>` : ''}
+    <h3>🏅 ${t('Jelvényeim')}</h3><div id="jelvenyek"><p class="small">${t('Betöltés…')}</p></div>
     <div id="avSzerk"></div>
     ${nyelvValaszto()}
     ${profil?.moderator ? `<div class="box"><b>${t('Moderátor vagy.')}</b><div class="row"><button class="btn" type="button" data-act="mod">${t('Jelentések megnyitása')}</button><a class="btn" href="admin.html">🛠️ ${t('Admin felület (hírek, termékek)')}</a></div></div>` : ''}
     <p class="small" style="margin-top:24px"><a href="adatvedelem.html">${t('Adatkezelési tájékoztató')}</a></p>`;
     avDraft = avKod(profil?.avatar) ? profil.avatar : (avDraft || avVeletlen());
     avRajz();
-    sajatLista();
+    sajatLista(); jelvenyLista();
     return;
   }
   const reg = mode === 'reg', fel = mode === 'elf';
@@ -475,6 +478,42 @@ function renderAuth(mode = 'be', uzenet = '') {
   });
 }
 $('fiokBtn').addEventListener('click', () => { view = 'auth'; render(); });
+/* ---------- jelvények és toplista (public.felhasznalo_szamok, public.toplista) ---------- */
+const JELVENYEK = [
+  ['🌱', 'Első jelölés', 'Az első jelölésed', s => s.jelolesek, 1],
+  ['🗺️', 'Felfedező', '10 jelölés', s => s.jelolesek, 10],
+  ['🧭', 'Térképész', '50 jelölés', s => s.jelolesek, 50],
+  ['📸', 'Fotós', '5 jelölés fotóval', s => s.fotok, 5],
+  ['🛝', 'Helyismerő', '10 hely (játszótér, pelenkázó, szoptatóhely, lift)', s => s.helyek, 10],
+  ['〰️', 'Útkereső', '10 útszakasz', s => s.szakaszok, 10],
+  ['💬', 'Segítőkész', '10 hozzászólás', s => s.hozzaszolasok, 10],
+  ['✔️', 'Megerősítő', '20 értékelés vagy megerősítés', s => s.megerositesek, 20],
+  ['🎂', 'Régi motoros', '1 éve velünk', s => s.regisztralt ? Math.floor((Date.now() - new Date(s.regisztralt)) / 86400e3) : 0, 365]];
+async function jelvenyLista() {
+  const u = user;
+  const {data} = await sb.rpc('felhasznalo_szamok', {p_user: u.id});
+  const l = $('jelvenyek'); if (!l || user !== u) return;
+  const s = data?.[0]; if (!s) { l.innerHTML = ''; return; }
+  l.innerHTML = `<div class="jelvenyek">${JELVENYEK.map(([ikon, nev, leiras, f, cel]) => {
+    const v = Math.min(f(s), cel), kesz = v >= cel;
+    return `<div class="jelveny${kesz ? ' kesz' : ''}" title="${esc(t(leiras))}"><span>${ikon}</span><b>${esc(t(nev))}</b><small>${kesz ? '✓' : `${v}/${cel}`}</small></div>`;
+  }).join('')}</div>
+  <p class="small">${t('Pontjaid: {0}', s.jelolesek * 10 + s.fotok * 5 + s.hozzaszolasok * 2 + Number(s.megerositesek))} · <button type="button" class="link" data-act="top" style="padding:0;min-height:0">🏆 ${t('Toplista')}</button></p>`;
+}
+let topNapok = 30;
+async function renderTop() {
+  panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a térképhez')}</button><h2>🏆 ${t('Toplista')}</h2>
+  <div class="seg temasel" role="group"><button type="button" data-act="topNap" data-v="30" aria-pressed="${topNapok === 30}">${t('Elmúlt 30 nap')}</button><button type="button" data-act="topNap" data-v="3650" aria-pressed="${topNapok !== 30}">${t('Mindenkori')}</button></div>
+  <p class="small">${t('Pontok: jelölés 10, fotó +5, hozzászólás 2, értékelés és megerősítés 1.')}</p><div id="topL"><p class="small">${t('Betöltés…')}</p></div>`;
+  const n = topNapok;
+  const {data, error} = await sb.rpc('toplista', {p_napok: n, p_db: 20});
+  const l = $('topL'); if (!l || view !== 'top' || n !== topNapok) return;
+  if (error) { l.innerHTML = `<p class="msg">${esc(hibaSzoveg(error))}</p>`; return; }
+  l.innerHTML = data.length ? `<ol class="toplista">${data.map((r, i) => `<li${user && r.user_id === user.id ? ' class="en"' : ''}>
+    <span class="hely">${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span>${avKod(r.avatar) ? avatarSvg(r.avatar, 34) : '<span class="avures"></span>'}
+    <span class="nev"><b>${esc(r.nev)}</b><small>📍 ${r.jelolesek} · 📸 ${r.fotok} · 💬 ${r.hozzaszolasok} · ✔️ ${r.megerositesek}</small></span><b class="pont">${r.pont}</b></li>`).join('')}</ol>`
+    : `<p class="box">${t('Ebben az időszakban még senki nem gyűjtött pontot. Légy te az első!')}</p>`;
+}
 async function sajatLista() {
   const u = user;
   const {data, error} = await sb.from('jelolesek_osszes').select('*').eq('szerzo', u.id).order('letrehozva', {ascending: false}).limit(200);
@@ -542,6 +581,15 @@ function renderList() {
 
 /* ---------- részletek ---------- */
 let detSeq = 0;
+// Bababarát partner (az admin jelöli ki): logó, bemutatkozás, kedvezmény, weboldal
+function partnerDoboz(it) {
+  const p = it.partner_info || {};
+  const logo = p.logo ? `${SB_URL}/storage/v1/object/public/tartalom/${p.logo.split('/').map(encodeURIComponent).join('/')}` : '';
+  const link = /^https?:\/\//.test(p.link || '') ? p.link : '';
+  return `<div class="partnerdoboz">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy">` : '<span class="pcsillag">⭐</span>'}
+    <div><b>⭐ ${t('Bababarát partner')}</b>${p.leiras ? `<p>${esc(p.leiras)}</p>` : ''}${p.kedvezmeny ? `<p>🎁 <b>${t('Kedvezmény:')}</b> ${esc(p.kedvezmeny)}</p>` : ''}
+    ${link ? `<p><a href="${esc(link)}" target="_blank" rel="noopener">${t('Weboldal')} ↗</a></p>` : ''}</div></div>`;
+}
 async function renderDetail() {
   const it = items.get(sel);
   if (!it) { view = 'list'; return render(); }
@@ -573,6 +621,7 @@ async function renderDetail() {
   panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a listához')}</button>
   <div><span class="pill st-${it.allapot}">${stNev(it.tipus, it.allapot)}</span><span class="kind">${t(TIPUS[it.tipus])}</span>${it.rejtett ? `<span class="kind">· ${t('elrejtve')}</span>` : ''}</div>
   <h2>${esc(it.nev)}</h2>
+  ${it.partner ? partnerDoboz(it) : ''}
   <div class="row" style="margin:4px 0 10px"><button type="button" class="btn pri" data-act="utnyit">🧭 ${t('Vezess oda')}</button><button type="button" class="btn" data-act="megoszt">🔗 ${t('Megosztás')}</button></div>
   ${it.foto_ut ? `<figure><img src="${esc(fotoUrl(it.foto_ut))}" crossorigin="anonymous" alt="${t('Fotó:')} ${esc(it.nev)}" loading="lazy"></figure>` : ''}
   <p class="small jelolte" style="margin-top:8px"><span id="szerzoAv"></span>${t('Jelölte:')} ${esc(it.szerzo_nev)}, ${mikor(it.letrehozva)}</p>
@@ -1608,6 +1657,7 @@ function feliratok() {
   $('menuBeall').textContent = t('Beállítások');
   $('menuVissza').textContent = t('Visszajelzés');
   $('menuHirek').textContent = t('Hírek');
+  $('menuTop').textContent = t('Toplista');
   document.querySelector('.legend').innerHTML = `<span><i style="background:var(--g)"></i>${t('Könnyen járható')}</span><span><i style="background:var(--y)"></i>${t('Nehézkes')}</span><span><i style="background:var(--r)"></i>${t('Nem járható')}</span><span><b class="jt"></b>${t('Helyek: játszótér, pelenkázó, szoptatóhely, lift')}</span>`;
 }
 feliratok();
@@ -1907,6 +1957,8 @@ panel.addEventListener('click', async e => {
   else if (act === 'telefon') { view = 'telefon'; render(); panel.scrollTop = 0; }
   else if (act === 'pwa' && telepito) { telepito.prompt(); telepito = null; }
   else if (act === 'vjTip') { const sz = $('vjSz')?.value || '', em = $('vjEm')?.value || ''; vjTipus = b.dataset.v; renderVissza(); $('vjSz').value = sz; if ($('vjEm')) $('vjEm').value = em; }
+  else if (act === 'top') { view = 'top'; render(); panel.scrollTop = 0; }
+  else if (act === 'topNap') { topNapok = +b.dataset.v; renderTop(); }
   else if (act === 'vjUj') { vjKuldve = false; renderVissza(); }
   else if (act === 'vjKesz') { b.disabled = true; const {error} = await sb.from('visszajelzesek').update({kesz: true}).eq('id', b.dataset.id); if (!error) b.closest('.box').remove(); }
   else if (act === 'tema') { tema = b.dataset.v; try { localStorage.setItem('gordulo-tema', tema); } catch (x) {} temaAlkalmaz(); render(); }
@@ -2060,6 +2112,7 @@ function render() {
   else if (view === 'ut') renderUt();
   else if (view === 'beall') renderBeall();
   else if (view === 'vissza') renderVissza();
+  else if (view === 'top') renderTop();
 }
 
 /* ---------- menü (☰, mint a Waze-ben) ---------- */
@@ -2083,6 +2136,7 @@ $('menuLista').addEventListener('click', () => {
 });
 $('menuTelefon').addEventListener('click', () => { view = 'telefon'; render(); panel.scrollTop = 0; });
 $('menuBeall').addEventListener('click', () => { view = 'beall'; render(); panel.scrollTop = 0; });
+$('menuTop').addEventListener('click', () => { view = 'top'; render(); panel.scrollTop = 0; });
 $('menuVissza').addEventListener('click', () => { view = 'vissza'; vjKuldve = false; render(); panel.scrollTop = 0; });
 
 $('oldalBtn').addEventListener('click', () => {

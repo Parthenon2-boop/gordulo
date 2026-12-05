@@ -301,3 +301,22 @@ html.sotet .leaflet-container{background:#1a2026}
 .utvalto button+button{border-left:2px solid var(--line)}
 .utvalto button.on{background:var(--acc);color:#fff}
 .utvalto small{display:block;font-weight:600;font-size:.85em;opacity:.85}
+
+/* 2026-12-05: partner, jelvények, toplista */
+.pin.partner svg{filter:drop-shadow(0 0 2px #f5b301) drop-shadow(0 0 4px #f5b301)}
+.partnerdoboz{display:flex;gap:12px;align-items:flex-start;margin:6px 0 12px;padding:12px;border-radius:14px;background:color-mix(in srgb,#f5b301 14%,var(--bg));border:1px solid color-mix(in srgb,#f5b301 45%,var(--line))}
+.partnerdoboz img{width:56px;height:56px;object-fit:contain;border-radius:10px;background:#fff;flex:none}
+.partnerdoboz .pcsillag{font-size:30px;line-height:1}
+.partnerdoboz p{margin:4px 0 0;font-size:15px}
+.jelvenyek{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0 8px}
+.jelveny{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 6px;border-radius:14px;background:var(--soft);opacity:.5;filter:grayscale(1)}
+.jelveny.kesz{opacity:1;filter:none;outline:2px solid color-mix(in srgb,#f5b301 60%,transparent)}
+.jelveny span{font-size:26px;line-height:1.2}.jelveny b{font-size:13px;line-height:1.2;margin-top:2px}.jelveny small{font-size:12px;color:var(--mute)}
+.toplista{list-style:none;margin:8px 0;padding:0}
+.toplista li{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid var(--line)}
+.toplista li.en{background:color-mix(in srgb,var(--acc) 10%,transparent);border-radius:10px}
+.toplista .hely{width:30px;text-align:center;font-weight:800}
+.toplista .avures{width:34px;height:34px;border-radius:50%;background:var(--soft);flex:none}
+.toplista .nev{flex:1;display:flex;flex-direction:column;line-height:1.3}.toplista .nev small{color:var(--mute);font-size:12px}
+.toplista .pont{font-size:18px}
+.menupont.top::before{content:"🏆"}

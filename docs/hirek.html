@@ -22,34 +22,53 @@
 </header>
 <main class="tart" id="tart"><p class="mute">Betöltés…</p></main>
 <script src="lib/supabase.js"></script>
-<script src="tartalom.js?v=2"></script>
+<script src="tartalom.js?v=3"></script>
 <script>
 const tart = document.getElementById('tart');
-const slug = new URLSearchParams(location.search).get('p');
+const prm = new URLSearchParams(location.search), slug = prm.get('p');
+// nyelv: ?lang=, különben a térképen választott nyelv; a hír fordítása, ha van, különben magyarul
+const NY = ['hu', 'en', 'de', 'fr', 'zh'];
+const nyelv = (() => { const l = prm.get('lang') || (() => { try { return localStorage.getItem('gordulo-nyelv'); } catch (e) {} })(); return NY.includes(l) ? l : 'hu'; })();
+const SZ = {
+  hu: ['Hírek', 'Újdonságok, tippek és hírek babakocsis szülőknek.', 'Még nincs hír. Nézz vissza később!', '‹ Minden hír', 'Ez a hír nem található.', 'Most nem sikerült betölteni a híreket. Próbáld újra később.', '🗺️ Térkép', '🛍️ Bolt', 'Vázlat – csak te látod'],
+  en: ['News', 'News, tips and updates for parents with strollers.', 'No news yet. Check back later!', '‹ All news', 'This article was not found.', 'Could not load the news. Please try again later.', '🗺️ Map', '🛍️ Shop', 'Draft – only you can see it'],
+  de: ['Neuigkeiten', 'Neuigkeiten und Tipps für Eltern mit Kinderwagen.', 'Noch keine Neuigkeiten. Schau später wieder vorbei!', '‹ Alle Neuigkeiten', 'Dieser Beitrag wurde nicht gefunden.', 'Die Neuigkeiten konnten nicht geladen werden. Bitte versuche es später erneut.', '🗺️ Karte', '🛍️ Shop', 'Entwurf – nur du siehst ihn'],
+  fr: ['Actualités', 'Actualités et astuces pour les parents avec poussette.', 'Pas encore d’actualités. Revenez plus tard !', '‹ Toutes les actualités', 'Article introuvable.', 'Impossible de charger les actualités. Réessayez plus tard.', '🗺️ Carte', '🛍️ Boutique', 'Brouillon – visible uniquement par vous'],
+  zh: ['新闻', '为推婴儿车的父母提供的新闻和小贴士。', '暂无新闻，请稍后再来！', '‹ 全部新闻', '未找到这篇文章。', '无法加载新闻，请稍后再试。', '🗺️ 地图', '🛍️ 商店', '草稿 – 仅你可见']}[nyelv];
+const LOC = {hu: 'hu-HU', en: 'en-GB', de: 'de-DE', fr: 'fr-FR', zh: 'zh-CN'}[nyelv];
+const datumNy = d => d ? new Date(d).toLocaleDateString(LOC, {year: 'numeric', month: 'long', day: 'numeric'}) : '';
+const ford = b => ({...b, ...Object.fromEntries(Object.entries((b.forditasok || {})[nyelv] || {}).filter(([, v]) => v))});
+document.documentElement.lang = nyelv;
+document.querySelector('nav a[href="./"]').textContent = SZ[6];
+document.querySelector('nav a[aria-current]').textContent = '📰 ' + SZ[0];
+document.getElementById('boltLink').textContent = SZ[7];
 
 // van-e megjelent termék? csak akkor mutatjuk a Bolt linket
 tsb.from('termekek').select('id', {count: 'exact', head: true}).eq('megjelent', true)
   .then(({count}) => { if (count) document.getElementById('boltLink').hidden = false; });
 
 async function lista() {
-  const {data, error} = await tsb.from('bejegyzesek').select('cim,slug,kivonat,borito,megjelenes,letrehozva')
+  const {data, error} = await tsb.from('bejegyzesek').select('cim,slug,kivonat,borito,megjelenes,letrehozva,forditasok')
     .eq('megjelent', true).order('megjelenes', {ascending: false});
-  if (error) { tart.innerHTML = '<p class="ures">Most nem sikerült betölteni a híreket. Próbáld újra később.</p>'; return; }
-  tart.innerHTML = `<h1>Hírek</h1><p class="mute">Újdonságok, tippek és hírek babakocsis szülőknek.</p>
-  ${data.length ? `<div class="kartyak">${data.map(b => `<a class="kartya" href="?p=${encodeURIComponent(b.slug)}">
+  if (error) { tart.innerHTML = `<p class="ures">${SZ[5]}</p>`; return; }
+  document.title = SZ[0] + ' – Gördülünk';
+  tart.innerHTML = `<h1>${SZ[0]}</h1><p class="mute">${SZ[1]}</p>
+  ${data.length ? `<div class="kartyak">${data.map(ford).map(b => `<a class="kartya" href="?p=${encodeURIComponent(b.slug)}${prm.get('lang') ? '&lang=' + nyelv : ''}">
     <div class="kep" style="${b.borito ? `background-image:url('${tEsc(kepUrl(b.borito))}')` : ''}"></div>
-    <div><h2>${tEsc(b.cim)}</h2><span class="mute" style="font-size:14px">${datum(b.megjelenes || b.letrehozva)}</span>${b.kivonat ? `<p>${tEsc(b.kivonat)}</p>` : ''}</div></a>`).join('')}</div>`
-  : '<p class="ures">Még nincs hír. Nézz vissza később!</p>'}`;
+    <div><h2>${tEsc(b.cim)}</h2><span class="mute" style="font-size:14px">${datumNy(b.megjelenes || b.letrehozva)}</span>${b.kivonat ? `<p>${tEsc(b.kivonat)}</p>` : ''}</div></a>`).join('')}</div>`
+  : `<p class="ures">${SZ[2]}</p>`}`;
 }
 
 async function egy() {
-  const {data: b, error} = await tsb.from('bejegyzesek').select('*').eq('slug', slug).maybeSingle();
-  if (error || !b) { tart.innerHTML = '<p class="ures">Ez a hír nem található.</p><p style="text-align:center"><a class="btn" href="hirek.html">‹ Minden hír</a></p>'; return; }
+  const {data: b0, error} = await tsb.from('bejegyzesek').select('*').eq('slug', slug).maybeSingle();
+  if (error || !b0) { tart.innerHTML = `<p class="ures">${SZ[4]}</p><p style="text-align:center"><a class="btn" href="hirek.html">${SZ[3]}</a></p>`; return; }
+  const b = ford(b0);
   document.title = b.cim + ' – Gördülünk';
   const meta = document.querySelector('meta[name=description]'); if (b.kivonat) meta.content = b.kivonat;
-  tart.innerHTML = `<article class="cikk"><p><a href="hirek.html">‹ Minden hír</a></p>
-    ${b.megjelent ? '' : '<p class="cimke piros">Vázlat – csak te látod</p>'}
-    <h1>${tEsc(b.cim)}</h1><p class="mute" style="margin:0">${datum(b.megjelenes || b.letrehozva)}</p>
+  const nemLatszik = !b.megjelent || (b.idozitve && new Date(b.idozitve) > new Date());
+  tart.innerHTML = `<article class="cikk"><p><a href="hirek.html">${SZ[3]}</a></p>
+    ${nemLatszik ? `<p class="cimke piros">${SZ[8]}</p>` : ''}
+    <h1>${tEsc(b.cim)}</h1><p class="mute" style="margin:0">${datumNy(b.megjelenes || b.letrehozva)}</p>
     ${b.borito ? `<img class="borito" src="${tEsc(kepUrl(b.borito))}" alt="">` : ''}
     <div class="szoveg">${jelolo(b.szoveg)}</div></article>`;
 }
