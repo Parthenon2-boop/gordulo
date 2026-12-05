@@ -6,7 +6,7 @@
 // Titkok: VAPID_PUBLIC, VAPID_PRIVATE, ERTESITO_TITOK (ugyanazok, mint az ertesit függvénynél),
 //         STRIPE_KULCS (korlátozott, csak olvasó kulcs: rk_live_…), GUMROAD_TOKEN (nem kötelező)
 import webpush from 'npm:web-push@3.6.7';
-import {createClient} from 'npm:@supabase/supabase-js@2.45.4';
+import {createClient} from 'npm:@supabase/supabase-js@2.86.0';
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 webpush.setVapidDetails('https://gordulunk.hu', Deno.env.get('VAPID_PUBLIC')!, Deno.env.get('VAPID_PRIVATE')!);
@@ -181,8 +181,14 @@ Deno.serve(async req => {
   const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   const {data: {user}} = await sb.auth.getUser(jwt);
   if (!user) return valasz({hiba: 'Lépj be újra.'}, 401);
-  const {data: prof} = await sb.from('profiles').select('moderator').eq('id', user.id).maybeSingle();
-  if (!prof?.moderator) return valasz({hiba: 'Ehhez admin jog kell.'}, 403);
+  // az admin jogot a hívó saját jogán kérdezzük (ugyanaz a moderator_e(), amit az admin oldal is használ)
+  const ub = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {global: {headers: {Authorization: 'Bearer ' + jwt}}});
+  const {data: moderator, error: mHiba} = await ub.rpc('moderator_e');
+  if (mHiba) return valasz({hiba: 'Adatbázis: ' + mHiba.message}, 500);
+  if (!moderator) return valasz({hiba: 'Ehhez admin jog kell.'}, 403);
+  // a szerverkulcs működik-e? (ha nem, érthető hibát adunk, nem csendben üres listát)
+  const {error: sHiba} = await sb.from('push_feliratkozasok').select('id', {head: true, count: 'exact'});
+  if (sHiba) return valasz({hiba: 'Szerverkulcs: ' + sHiba.message}, 500);
 
   if (mod === 'hir') return valasz(await hirKuld(+hir, user.id));
   if (mod === 'gumroad' || mod === 'bolt') return valasz(await boltSzinkron());
