@@ -964,7 +964,7 @@ const tomegLayer = L.layerGroup().addTo(map);
 const JARMU = {m: 'Ⓜ', v: '🚋', t: '🚎', b: '🚌', h: '⛴', H: '🚆'};
 const JARMU_NEV = {m: 'metró', v: 'villamos', t: 'troli', b: 'busz', h: 'hajó', H: 'HÉV'};
 async function tomegTervez(u) {
-  u.tomeg = null; tomegLayer.clearLayers();
+  u.tomeg = null; u.nezet = 'gy'; tomegLayer.clearLayers();
   if (!u.start || !Tomeg.budapestE(u.start) || !Tomeg.budapestE(u.cel) || Tomeg.tav(u.start, u.cel) < 900) return;
   u.tomeg = {keres: true};
   renderUt();
@@ -974,7 +974,33 @@ async function tomegTervez(u) {
     const r = Tomeg.tervez(u.start, u.cel);
     u.tomeg = {opciok: r.opciok || [], hiba: r.hiba || '', valasztott: -1};
   } catch (e) { if (u === ut) u.tomeg = {opciok: [], hiba: 'adat'}; }
-  if (u === ut) renderUt();
+  if (u !== ut) return;
+  // ha már a BKK-nézetben vár rá, rögtön rajzoljuk ki a legjobbat
+  if (u.nezet === 'bkk' && u.tomeg.opciok.length) { u.tomeg.valasztott = 0; tomegRajz(u.tomeg.opciok[0]); }
+  renderUt();
+}
+// 🚶 Gyalog | 🚋 BKK váltó az összegzés alatt
+function utNezet(n) {
+  const u = ut; if (!u || !u.ered || !u.tomeg) return;
+  u.nezet = n;
+  const tm = u.tomeg;
+  if (n === 'bkk') {
+    if (tm.opciok?.length) { if (tm.valasztott < 0) tm.valasztott = 0; tomegRajz(tm.opciok[tm.valasztott]); }
+  } else {
+    tm.valasztott = -1; tomegLayer.clearLayers(); utLayer.eachLayer(x => x.setStyle?.({opacity: .9}));
+    const telo = matchMedia('(max-width:760px)').matches;
+    map.fitBounds(L.latLngBounds(u.ered.pts), {paddingTopLeft: [30, 30], paddingBottomRight: [30, telo ? Math.round(innerHeight * 0.36) + 20 : 30], maxZoom: 17});
+  }
+  renderUt(); panel.scrollTop = 0;
+}
+function utValtoHtml(u, e) {
+  const tm = u.tomeg;
+  if (!tm) return '';
+  const legjobb = tm.opciok?.length ? Math.min(...tm.opciok.map(o => o.perc)) : 0;
+  const bkk = tm.keres ? t('keresés…') : legjobb ? idoSzoveg(legjobb) : t('nincs');
+  return `<div class="utvalto" role="group" aria-label="${t('Közlekedési mód')}">
+    <button type="button" class="${u.nezet !== 'bkk' ? 'on' : ''}" aria-pressed="${u.nezet !== 'bkk'}" data-act="utNezet" data-n="gy">🚶 ${t('Gyalog')}<small>${idoSzoveg(e.perc)}</small></button>
+    <button type="button" class="${u.nezet === 'bkk' ? 'on' : ''}" aria-pressed="${u.nezet === 'bkk'}" data-act="utNezet" data-n="bkk">🚋 BKK<small>${bkk}</small></button></div>`;
 }
 function tomegRajz(o) {
   tomegLayer.clearLayers();
@@ -1120,12 +1146,16 @@ const idoSzoveg = p => p < 60 ? t('{0} perc', p) : t('{0} óra', Math.floor(p / 
 function renderUt() {
   if (view !== 'ut' || !ut) return;
   const u = ut, e = u.ered;
+  const bkkN = !!(e && u.tomeg && u.nezet === 'bkk'), tmV = bkkN && u.tomeg.opciok?.length ? u.tomeg.opciok[Math.max(0, u.tomeg.valasztott)] : null;
   $('hint').textContent = t('Koppints oda a térképen, ahonnan indulsz');
   $('hint').classList.toggle('on', u.valaszt);
   $('map').classList.toggle('add', u.valaszt);
   panel.classList.toggle('utkicsi', u.valaszt || !!e);
   panel.innerHTML = `<button type="button" class="back" data-act="utVissza">‹ ${t('Vissza:')} ${esc(u.celNev)}</button>
-  ${e ? `<div class="utossz"><div><big>${idoSzoveg(e.perc)}</big><span>${tavSzoveg(e.km)} · ${esc(t(u.startNev))} → ${esc(u.celNev)}</span></div><button type="button" class="btn pri nagygomb" data-act="navIndit">▶ ${t('Indítás')}</button></div>`
+  ${e ? (bkkN
+      ? `<div class="utossz"><div><big>${tmV ? idoSzoveg(tmV.perc) : '–'}</big><span>${t('akadálymentes tömegközlekedés')} · ${esc(t(u.startNev))} → ${esc(u.celNev)}</span></div></div>`
+      : `<div class="utossz"><div><big>${idoSzoveg(e.perc)}</big><span>${tavSzoveg(e.km)} · ${esc(t(u.startNev))} → ${esc(u.celNev)}</span></div><button type="button" class="btn pri nagygomb" data-act="navIndit">▶ ${t('Indítás')}</button></div>`)
+    + utValtoHtml(u, e) + (bkkN ? tomegHtml(u) : '')
     : `<h2>${t('Odavezetés')}</h2><p class="sub">${t('Cél:')} <b>${esc(u.celNev)}</b></p>`}
   <p class="small" style="margin-top:6px">👶 ${t('Babakocsis útvonal: nincs rajta lépcső, nem túl meredek, jó a burkolat, és kikerülöm, amit mások „Nem járható”-nak jelöltek.')}</p>
   <h3>${t('Honnan indulsz?')}</h3>
@@ -1136,12 +1166,11 @@ function renderUt() {
   ${nyelvValaszto()}
   ${u.keres ? `<p class="box">${t('Útvonal keresése…')}</p>` : ''}
   ${u.hiba ? `<p class="msg">${esc(u.hiba)}</p>` : ''}
-  ${e ? `${e.kizart ? `<p class="small">${t('{0} „Nem járható” jelölt pontot kerültem ki.', e.kizart)}</p>` : ''}
+  ${e ? `${bkkN ? '' : `${e.kizart ? `<p class="small">${t('{0} „Nem járható” jelölt pontot kerültem ki.', e.kizart)}</p>` : ''}
     ${e.megj ? `<p class="msg">${esc(e.megj)}</p>` : ''}
     ${e.kozel.length ? `<h3>${t('Útközben figyelj')}</h3><ul class="list">${e.kozel.map(it => `<li><button type="button" class="st-${it.allapot}" data-act="open" data-id="${esc(it.id)}"><i class="dot${HELYEK[it.tipus] ? ' jt' : ''}"></i><b>${esc(it.nev)}</b><span></span><small>${t(TIPUS[it.tipus])} · ${stNev(it.tipus, it.allapot)}</small></button></li>`).join('')}</ul>` : ''}
-    ${tomegHtml(u)}
     <h3>${t('Merre menj?')}</h3><ol class="utlepes">${e.lepesek.map(m => `<li>${esc(utSzoveg(m))}${m.length ? ` <span class="small">(${tavSzoveg(m.length)})</span>` : ''}</li>`).join('')}</ol>
-    <p class="small">${t('Az útvonal az OpenStreetMap adataiból készül; a helyszínen mindig nézd meg, valóban járható-e. Ha nem, jelöld be, hogy más is tudjon róla.')}</p>
+    <p class="small">${t('Az útvonal az OpenStreetMap adataiból készül; a helyszínen mindig nézd meg, valóban járható-e. Ha nem, jelöld be, hogy más is tudjon róla.')}</p>`}
     <div class="row"><button type="button" class="btn" data-act="utTorol">${t('Útvonal törlése')}</button></div>` : ''}`;
   utCimKot();
 }
@@ -1910,6 +1939,7 @@ panel.addEventListener('click', async e => {
   else if (act === 'utHol' && ut) utSajatHely();
   else if (act === 'navIndit') navIndit();
   else if (act === 'utKijel' && ut) { ut.valaszt = true; ut.hiba = ''; render(); }
+  else if (act === 'utNezet') utNezet(b.dataset.n);
   else if (act === 'tomegValaszt' && ut?.tomeg?.opciok) {
     const i = +b.dataset.i, tm = ut.tomeg;
     tm.valasztott = tm.valasztott === i ? -1 : i;

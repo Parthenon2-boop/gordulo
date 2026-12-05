@@ -294,3 +294,10 @@ html.sotet .leaflet-container{background:#1a2026}
 .tgy{font-size:.9em;opacity:.8}
 .tlepes{margin:10px 0 0;padding-left:20px}.tlepes li{margin:6px 0}
 .tomegjel{background:none;border:0}.tomegjel span{display:inline-block;transform:translate(-50%,-140%);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+
+/* 🚶 Gyalog | 🚋 BKK váltó az útvonal-összegzés alatt */
+.utvalto{display:flex;margin:6px 0 8px;border:2px solid var(--line);border-radius:14px;overflow:hidden}
+.utvalto button{flex:1;min-height:52px;border:0;padding:6px 8px!important;background:var(--bg);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;padding:0 8px}
+.utvalto button+button{border-left:2px solid var(--line)}
+.utvalto button.on{background:var(--acc);color:#fff}
+.utvalto small{display:block;font-weight:600;font-size:.85em;opacity:.85}
