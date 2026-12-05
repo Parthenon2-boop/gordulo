@@ -786,3 +786,13 @@ begin
 end $$;
 revoke execute on function public.gumroad_szinkron() from public, anon, authenticated;
 comment on column public.rendelesek.id is 'Stripe Checkout-munkamenet (cs_…) vagy Gumroad sale_id';
+
+-- ===== 2026-12-05: service_role jogai (lásd supabase/frissitesek/2026-12-05_service_role_jogok.sql) =====
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+-- a jövőben létrehozott táblákra is
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+alter default privileges in schema public grant execute on functions to service_role;
