@@ -304,8 +304,7 @@ create trigger megerosites_ido before update on public.megerositesek for each ro
 create or replace function public.rejtett_ved() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if new.rejtett is distinct from old.rejtett and not public.moderator_e()
-     and coalesce(auth.role(), '') <> 'service_role' then
+  if new.rejtett is distinct from old.rejtett and auth.uid() is not null and not public.moderator_e() then
     raise exception 'A rejtett jelzőt csak moderátor módosíthatja';
   end if;
   return new;
