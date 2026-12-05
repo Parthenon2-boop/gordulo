@@ -3,7 +3,8 @@
    # Cím, ## Alcím, **félkövér**, *dőlt*, [szöveg](https://link), ![képaláírás](kép-url), - felsorolás, 1. számozott, > idézet */
 const T_SB_URL = 'https://snjrccztjdadjmpodhpc.supabase.co';
 const T_SB_KEY = 'sb_publishable_cusqYposASgZL4IPe3WGTA_8GXkJhqq'; // nyilvános kulcs, a böngészőbe való
-const tsb = supabase.createClient(T_SB_URL, T_SB_KEY);   // ugyanaz a munkamenet, mint a térképen (ugyanaz a domain)
+// tKeepalive: az admin oldal bezárásakor a függő törlések akkor is lefussanak (keepalive)
+const tsb = supabase.createClient(T_SB_URL, T_SB_KEY, {global: {fetch: (u, o) => fetch(u, window.tKeepalive ? {...o, keepalive: true} : o)}});   // ugyanaz a munkamenet, mint a térképen (ugyanaz a domain)
 
 const tEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const kepUrl = p => !p ? '' : /^https?:\/\//.test(p) ? p : tsb.storage.from('tartalom').getPublicUrl(p).data.publicUrl;

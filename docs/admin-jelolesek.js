@@ -30,6 +30,7 @@ async function jelolesLista() {
   let q = tsb.from('jelolesek_osszes').select('id,tipus,nev,allapot,rejtett,szerzo_nev,letrehozva,modositva,hozzaszolas_db,mar_nem_db,foto_ut', {count: 'exact'});
   if (jSzur.q) q = q.ilike('nev', `%${jSzur.q.replace(/[%_,()]/g, ' ')}%`);
   if (jSzur.tipus) q = q.eq('tipus', jSzur.tipus);
+  if (jSzur.szerzo) q = q.eq('szerzo', jSzur.szerzo);
   if (jSzur.allapot) q = q.eq('allapot', jSzur.allapot);
   if (jSzur.mod === 'rejtett') q = q.eq('rejtett', true);
   if (jSzur.mod === 'jelentett') q = q.in('id', jelentettIds.length ? jelentettIds : ['00000000-0000-0000-0000-000000000000']);
@@ -46,8 +47,9 @@ async function jelolesLista() {
       <select id="jAllapot" class="valaszt"><option value="">Minden állapot</option>${opt({g: '🟢 Jó', y: '🟡 Közepes', r: '🔴 Rossz'}, jSzur.allapot)}</select>
       <select id="jMod" class="valaszt"><option value="">Mind</option>${opt({jelentett: '🚩 Jelentettek', rejtett: '🙈 Rejtettek', marnem: '⚠️ „Már nem így van” jelzéssel'}, jSzur.mod)}</select>
       <button class="btn" type="submit">Szűrés</button></form>
+    ${jSzur.szerzo ? `<p class="sor" style="margin:10px 0 0">Csak <b>${tEsc(jSzur.szerzoNev || '')}</b> jelölései <button class="btn kicsi" type="button" data-mindenki="1">✕ Mindenkié</button></p>` : ''}
     ${data.length ? `<table class="tabla"><thead><tr><th></th><th>Név</th><th>Típus / állapot</th><th>Szerző</th><th>Módosítva</th><th></th></tr></thead><tbody>
-    ${data.map(j => `<tr${j.rejtett ? ' style="opacity:.6"' : ''}><td><div class="bk" style="${j.foto_ut ? `background-image:url('${tEsc(fotoUrlA(j.foto_ut))}')` : ''}"></div></td>
+    ${data.map(j => `<tr data-sor="j-${j.id}"${j.rejtett ? ' style="opacity:.6"' : ''}><td><div class="bk" style="${j.foto_ut ? `background-image:url('${tEsc(fotoUrlA(j.foto_ut))}')` : ''}"></div></td>
       <td><b>${tEsc(j.nev)}</b><div class="sor" style="gap:4px;margin-top:2px">${j.rejtett ? '<span class="cimke piros">Rejtett</span>' : ''}${jelentettIds.includes(j.id) ? '<span class="cimke piros">🚩 Jelentve</span>' : ''}${j.mar_nem_db ? `<span class="cimke">⚠️ Már nem így van: ${j.mar_nem_db}</span>` : ''}${j.hozzaszolas_db ? `<span class="cimke">💬 ${j.hozzaszolas_db}</span>` : ''}</div></td>
       <td>${J_TIPUS[j.tipus] || j.tipus}<div class="seged"><span style="color:${J_SZIN[j.allapot]}">●</span> ${tEsc(jSt(j.tipus, j.allapot))}</div></td>
       <td>${tEsc(j.szerzo_nev)}</td><td class="mute">${datum(j.modositva)}</td>
@@ -69,21 +71,24 @@ async function jelolesLista() {
     const d = g.dataset;
     if (d.gyors) { Object.assign(jSzur, {q: '', tipus: '', allapot: '', mod: d.gyors, lap: 0}); return jelolesLista(); }
     if (d.lap) { jSzur.lap = +d.lap; return jelolesLista(); }
+    if (d.mindenki) { jSzur.szerzo = ''; jSzur.lap = 0; return jelolesLista(); }
     if (d.szerk) return jelolesSzerk(d.szerk);
     if (d.rejt) {
       const {error} = await tsb.from('jelolesek').update({rejtett: d.ertek === 'true'}).eq('id', d.rejt);
       return error ? uzen(error.message, true) : (uzen(d.ertek === 'true' ? 'Elrejtve – csak a szerző és a moderátorok látják.' : 'Újra látható.'), jelolesLista());
     }
-    if (d.torol) return jelolesTorol(d.torol, d.cim, d.foto, jelolesLista);
+    if (d.torol) return jelolesTorol(d.torol, d.cim, d.foto);
   };
 }
 
-async function jelolesTorol(id, nev, foto, utana) {
-  if (!confirm(`Véglegesen törlöd ezt a jelölést: „${nev}”?\n\nVele együtt törlődnek a hozzászólásai, értékelései és a fotója is. Ez nem vonható vissza. (Ha csak el akarod tüntetni, használd az „Elrejt” gombot.)`)) return;
-  const {error} = await tsb.from('jelolesek').delete().eq('id', id);
-  if (error) return uzen(error.message, true);
-  if (foto) await tsb.storage.from('fotok').remove([foto]);
-  uzen('Jelölés törölve.'); utana();
+// kérdés nélkül töröl, 7 mp-ig visszavonható (admin.html: torolVisszavonhato); a hozzászólások, értékelések vele törlődnek
+function jelolesTorol(id, nev, foto, utana) {
+  torolVisszavonhato('j-' + id, `„${nev}” törölve.`, async () => {
+    const {error} = await tsb.from('jelolesek').delete().eq('id', id);
+    if (error) return error;
+    if (foto) await tsb.storage.from('fotok').remove([foto]);
+  });
+  utana?.();
 }
 
 async function jelolesSzerk(id) {
@@ -139,7 +144,7 @@ async function jelolesSzerk(id) {
     $('jFoto').style.backgroundImage = u ? `url('${u}')` : '';
   };
   const hozzaszolasok = () => {
-    $('jHsz').innerHTML = (hsz || []).length ? hsz.map(h => `<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;${h.rejtett ? 'opacity:.6' : ''}">
+    $('jHsz').innerHTML = (hsz || []).length ? hsz.map(h => `<div data-sor="h-${h.id}" style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;${h.rejtett ? 'opacity:.6' : ''}">
       <div class="sor" style="justify-content:space-between"><span><b>${tEsc(h.profiles?.nev || '?')}</b> <span class="mute" style="font-size:13px">· ${datum(h.letrehozva)}</span> ${h.rejtett ? '<span class="cimke piros">Rejtett</span>' : ''}</span></div>
       <textarea rows="2" maxlength="1000" data-hszszoveg="${h.id}" style="margin-top:6px">${tEsc(h.szoveg)}</textarea>
       <div class="sor" style="gap:6px;margin-top:6px;justify-content:flex-end">
@@ -198,10 +203,8 @@ async function jelolesSzerk(id) {
       ({error} = await tsb.from('hozzaszolasok').update({szoveg: sz}).eq('id', h.id)); if (!error) h.szoveg = sz;
     }
     if (d2.hszrejt) { ({error} = await tsb.from('hozzaszolasok').update({rejtett: !h.rejtett}).eq('id', h.id)); if (!error) h.rejtett = !h.rejtett; }
-    if (d2.hsztorol) {
-      if (!confirm('Véglegesen törlöd ezt a hozzászólást?')) return;
-      ({error} = await tsb.from('hozzaszolasok').delete().eq('id', h.id)); if (!error) hsz.splice(hsz.indexOf(h), 1);
-    }
+    if (d2.hsztorol) return torolVisszavonhato('h-' + h.id, 'Hozzászólás törölve.', async () => (await tsb.from('hozzaszolasok').delete().eq('id', h.id)).error,
+      () => { hsz.splice(hsz.indexOf(h), 1); if ($('jHsz')) hozzaszolasok(); });
     if (error) return uzen(error.message, true);
     uzen('Kész.'); hozzaszolasok();
   };

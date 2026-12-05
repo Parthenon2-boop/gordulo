@@ -67,8 +67,10 @@ textarea{resize:vertical;line-height:1.5}
 <div class="uzenet" id="uzenet" role="status" hidden></div>
 <input type="file" id="fajl" accept="image/jpeg,image/png,image/webp,image/gif" hidden multiple>
 <script src="lib/supabase.js"></script>
-<script src="tartalom.js?v=1"></script>
-<script src="admin-jelolesek.js?v=1"></script>
+<script src="tartalom.js?v=2"></script>
+<script src="avatar.js"></script>
+<script src="admin-jelolesek.js?v=2"></script>
+<script src="admin-felhasznalok.js?v=1"></script>
 <script src="admin-visszajelzesek.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -80,6 +82,32 @@ function uzen(s, hiba) {
   clearTimeout(uzen.t); uzen.t = setTimeout(() => u.hidden = true, hiba ? 6000 : 2500);
 }
 addEventListener('beforeunload', e => { if (piszkos) { e.preventDefault(); e.returnValue = ''; } });
+/* törlés kérdés nélkül, de 7 másodpercig visszavonható: addig csak elrejtjük ([data-sor] = kulcs), utána töröljük */
+const fuggo = new Map();
+const sorok = k => document.querySelectorAll(`[data-sor="${CSS.escape(k)}"]`);
+const rejtFuggok = () => { for (const k of fuggo.keys()) sorok(k).forEach(e => e.hidden = true); };
+new MutationObserver(rejtFuggok).observe(tart, {childList: true, subtree: true});
+async function vegrehajt(k) {
+  const f = fuggo.get(k); if (!f) return;
+  clearTimeout(f.idozito); fuggo.delete(k);
+  let hiba;
+  try { hiba = await f.torol(); } catch (e) { hiba = e; }
+  if (hiba) { uzen('Nem sikerült törölni: ' + (hiba.message || hiba), true); sorok(k).forEach(x => x.hidden = false); }
+  else f.utana?.();
+}
+function torolVisszavonhato(kulcs, szoveg, torol, utana) {
+  fuggo.set(kulcs, {torol, utana, idozito: setTimeout(() => vegrehajt(kulcs), 7000)});
+  rejtFuggok();
+  const u = $('uzenet'); u.className = 'uzenet'; u.hidden = false;
+  u.innerHTML = `${tEsc(szoveg)} <button type="button" id="visszavon" style="margin-left:10px;border:0;border-radius:14px;padding:4px 12px;font-weight:800;cursor:pointer;background:var(--bg);color:var(--ink)">↩️ Visszavonás</button>`;
+  clearTimeout(uzen.t); uzen.t = setTimeout(() => u.hidden = true, 7000);
+  $('visszavon').onclick = () => {
+    const f = fuggo.get(kulcs); if (!f) return;
+    clearTimeout(f.idozito); fuggo.delete(kulcs); sorok(kulcs).forEach(x => x.hidden = false); uzen('Visszavonva.');
+  };
+}
+// ha közben bezárod az oldalt, a függő törlések azonnal lefutnak (keepalive-val, lásd tartalom.js)
+addEventListener('pagehide', () => { if (fuggo.size) { window.tKeepalive = true; [...fuggo.keys()].forEach(vegrehajt); } });
 const elvet = () => !piszkos || confirm('Van mentetlen módosítás. Elveted?');
 
 /* ---------- belépés ---------- */
@@ -113,12 +141,12 @@ function belepo() {
 
 function foOldal() {
   const f = (k, s) => `<button type="button" role="tab" data-ful="${k}" aria-selected="${ful === k}">${s}</button>`;
-  tart.innerHTML = `<div class="fulek" role="tablist">${f('jelolesek', '📍 Jelölések')}${f('visszajelzesek', '💬 Visszajelzések')}${f('hirek', '📰 Hírek')}${f('termekek', '🛍️ Termékek')}${f('kepek', '🖼️ Képtár')}${f('ertesites', '🔔 Értesítés')}</div><div id="tartalom"></div>`;
+  tart.innerHTML = `<div class="fulek" role="tablist">${f('jelolesek', '📍 Jelölések')}${f('felhasznalok', '👥 Felhasználók')}${f('aktivitas', '📈 Aktivitás')}${f('visszajelzesek', '💬 Visszajelzések')}${f('hirek', '📰 Hírek')}${f('termekek', '🛍️ Termékek')}${f('kepek', '🖼️ Képtár')}${f('ertesites', '🔔 Értesítés')}</div><div id="tartalom"></div>`;
   tart.querySelector('.fulek').onclick = e => {
     const b = e.target.closest('[data-ful]'); if (!b || !elvet()) return;
     piszkos = false; ful = b.dataset.ful; foOldal();
   };
-  ({jelolesek: jelolesLista, visszajelzesek, hirek: hirLista, termekek: termekLista, kepek: keptar, ertesites: () => { const e = ertElo; ertElo = null; ertesites(e); }})[ful]();
+  ({jelolesek: jelolesLista, felhasznalok, aktivitas, visszajelzesek, hirek: hirLista, termekek: termekLista, kepek: keptar, ertesites: () => { const e = ertElo; ertElo = null; ertesites(e); }})[ful]();
 }
 const $t = () => $('tartalom');
 
@@ -158,7 +186,7 @@ async function hirLista() {
   if (error) return $t().innerHTML = hibaSzoveg(error);
   $t().innerHTML = `<div class="sor"><h1 style="margin:0;flex:1">Hírek</h1><button class="btn pri" type="button" id="ujHir">➕ Új hír</button></div>
     ${data.length ? `<table class="tabla"><thead><tr><th></th><th>Cím</th><th>Állapot</th><th>Módosítva</th><th></th></tr></thead><tbody>
-    ${data.map(b => `<tr><td><div class="bk" style="${b.borito ? `background-image:url('${tEsc(kepUrl(b.borito))}')` : ''}"></div></td>
+    ${data.map(b => `<tr data-sor="b-${b.id}"><td><div class="bk" style="${b.borito ? `background-image:url('${tEsc(kepUrl(b.borito))}')` : ''}"></div></td>
       <td><b>${tEsc(b.cim)}</b><div class="seged">/hirek.html?p=${tEsc(b.slug)}</div></td>
       <td>${b.megjelent ? `<span class="cimke zold">Megjelent</span>` : '<span class="cimke">Vázlat</span>'}</td>
       <td class="mute">${datum(b.frissitve)}</td>
@@ -170,10 +198,7 @@ async function hirLista() {
   $t().onclick = async e => {
     const sz = e.target.closest('[data-szerk]'), t = e.target.closest('[data-torol]');
     if (sz) hirSzerk(data.find(b => b.id == sz.dataset.szerk).id);
-    if (t && confirm(`Biztosan törlöd: „${t.dataset.cim}”?`)) {
-      const {error} = await tsb.from('bejegyzesek').delete().eq('id', t.dataset.torol);
-      error ? uzen(error.message, true) : (uzen('Törölve.'), hirLista());
-    }
+    if (t) { const id = t.dataset.torol; torolVisszavonhato('b-' + id, `„${t.dataset.cim}” törölve.`, async () => (await tsb.from('bejegyzesek').delete().eq('id', id)).error); }
   };
 }
 
@@ -285,7 +310,7 @@ async function termekLista() {
   if (error) return $t().innerHTML = hibaSzoveg(error);
   $t().innerHTML = `<div class="sor"><h1 style="margin:0;flex:1">Termékek</h1><button class="btn pri" type="button" id="ujTermek">➕ Új termék</button></div>
     ${data.length ? `<table class="tabla"><thead><tr><th></th><th>Név</th><th>Ár</th><th>Állapot</th><th>Sorrend</th><th></th></tr></thead><tbody>
-    ${data.map(p => `<tr><td><div class="bk" style="${p.kepek[0] ? `background-image:url('${tEsc(kepUrl(p.kepek[0]))}')` : ''}"></div></td>
+    ${data.map(p => `<tr data-sor="t-${p.id}"><td><div class="bk" style="${p.kepek[0] ? `background-image:url('${tEsc(kepUrl(p.kepek[0]))}')` : ''}"></div></td>
       <td><b>${tEsc(p.nev)}</b></td><td>${p.ar != null ? forint(p.ar) : '<span class="mute">–</span>'}</td>
       <td>${p.megjelent ? '<span class="cimke zold">Megjelent</span>' : '<span class="cimke">Rejtett</span>'} ${p.keszleten ? '' : '<span class="cimke piros">Elfogyott</span>'}</td>
       <td>${p.sorrend}</td>
@@ -296,10 +321,7 @@ async function termekLista() {
   $t().onclick = async e => {
     const sz = e.target.closest('[data-szerk]'), t = e.target.closest('[data-torol]');
     if (sz) termekSzerk(data.find(p => p.id == sz.dataset.szerk));
-    if (t && confirm(`Biztosan törlöd: „${t.dataset.cim}”?`)) {
-      const {error} = await tsb.from('termekek').delete().eq('id', t.dataset.torol);
-      error ? uzen(error.message, true) : (uzen('Törölve.'), termekLista());
-    }
+    if (t) { const id = t.dataset.torol; torolVisszavonhato('t-' + id, `„${t.dataset.cim}” törölve.`, async () => (await tsb.from('termekek').delete().eq('id', id)).error); }
   };
 }
 
@@ -388,7 +410,7 @@ async function keptar() {
     <p class="mute">Ide feltöltött képek linkjét bárhová beillesztheted. A „Nincs használva” képek egyik hírben és termékben sem szerepelnek.</p>
     ${lista.length ? `<div class="keptar">${lista.map(f => {
       const url = kepUrl(f.ut), hasznalt = minden.includes(f.ut);
-      return `<div class="k"><a href="${tEsc(url)}" target="_blank" style="background-image:url('${tEsc(url)}')" aria-label="${tEsc(f.name)}"></a>
+      return `<div class="k" data-sor="k-${tEsc(f.ut)}"><a href="${tEsc(url)}" target="_blank" style="background-image:url('${tEsc(url)}')" aria-label="${tEsc(f.name)}"></a>
         <div><span>${hasznalt ? '<span class="cimke zold">Használva</span>' : '<span class="cimke">Nincs használva</span>'} <span class="mute">${Math.round((f.metadata?.size || 0) / 1024)} KB</span></span>
         <div class="sor" style="gap:6px"><button class="btn kicsi" type="button" data-masol="${tEsc(url)}">Link másolása</button>
         <button class="btn kicsi vesz" type="button" data-torol="${tEsc(f.ut)}" data-hasznalt="${hasznalt}">Töröl</button></div></div></div>`;
@@ -401,10 +423,7 @@ async function keptar() {
   $t().onclick = async e => {
     const m = e.target.closest('[data-masol]'), t = e.target.closest('[data-torol]');
     if (m) { await navigator.clipboard.writeText(`![](${m.dataset.masol})`); uzen('Kimásolva – illeszd be a hír szövegébe.'); }
-    if (t && confirm(t.dataset.hasznalt === 'true' ? 'Ez a kép használatban van! Ha törlöd, ott eltűnik. Biztosan törlöd?' : 'Biztosan törlöd a képet?')) {
-      const {error} = await tsb.storage.from('tartalom').remove([t.dataset.torol]);
-      error ? uzen(error.message, true) : (uzen('Törölve.'), keptar());
-    }
+    if (t) { const ut = t.dataset.torol; torolVisszavonhato('k-' + ut, t.dataset.hasznalt === 'true' ? 'Kép törölve (használatban volt!).' : 'Kép törölve.', async () => (await tsb.storage.from('tartalom').remove([ut])).error); }
   };
 }
 
