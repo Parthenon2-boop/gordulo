@@ -1,0 +1,29 @@
+name: BKK-hálózat frissítése
+
+# Hetente frissíti a docs/bkk/halozat.json fájlt a BKK nyilvános menetrendi adataiból (GTFS)
+on:
+  schedule:
+    - cron: '41 3 * * 1'     # hétfőnként 03:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  frissit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Letöltés és feldolgozás
+        run: python tools/bkk_halozat.py
+      - name: Feltöltés, ha változott
+        run: |
+          if git diff --quiet -- docs/bkk/halozat.json; then echo "Nincs változás."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/bkk/halozat.json
+          git commit -m "BKK-hálózat frissítése ($(date +%F))"
+          git push
