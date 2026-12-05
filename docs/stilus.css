@@ -286,3 +286,11 @@ html.sotet .leaflet-container{background:#1a2026}
 .dot.osm{background:#8a94a6!important}
 .pin.regi{opacity:.45;filter:grayscale(.6)}.pin.regi.on{opacity:1;filter:none}
 .friss{margin-top:8px}.friss.regi{color:#b45309;font-weight:700}
+.tomegopc{display:block;width:100%;text-align:left;border:2px solid var(--line);border-radius:16px;padding:10px 12px;margin:8px 0;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
+.tomegopc.on{border-color:var(--acc)}
+.tomegopc .tido{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.tomegopc .tido big{font-size:1.25em;font-weight:800}
+.tlanc{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}.tlanc i{opacity:.5;font-style:normal}
+.tvonal,.tomegjel span{color:#fff;font-weight:800;border-radius:8px;padding:2px 7px;white-space:nowrap;font-size:.9em}
+.tgy{font-size:.9em;opacity:.8}
+.tlepes{margin:10px 0 0;padding-left:20px}.tlepes li{margin:6px 0}
+.tomegjel{background:none;border:0}.tomegjel span{display:inline-block;transform:translate(-50%,-140%);box-shadow:0 1px 4px rgba(0,0,0,.35)}

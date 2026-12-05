@@ -930,7 +930,7 @@ async function utTervez() {
     u.hiba = !navigator.onLine || offline
       ? t({nincsadat: 'Net nélkül csak olyan környéken tudok útvonalat tervezni, amelyet korábban net mellett megnéztél a térképen (legalább utcaszintű nagyításban).', messze: 'Net nélkül legfeljebb kb. 10 km-es útvonalat tudok tervezni.', nincsut: 'A telefonon tárolt úthálózatban nem találtam útvonalat a két pont között.'}[off?.hiba] || 'Nincs internetkapcsolat, vagy a szerver nem érhető el.')
       : t('Nem találtam útvonalat, vagy az útvonaltervező most nem érhető el. Próbáld újra kicsit később.');
-    utLayer.clearLayers(); return renderUt();
+    utLayer.clearLayers(); tomegLayer.clearLayers(); return renderUt();
   }
   const leg = trip ? trip.legs[0] : null, pts = trip ? dekodol(leg.shape) : off.pts;
   if (trip) uhUtvonal(pts);
@@ -956,6 +956,62 @@ async function utTervez() {
   const telo = matchMedia('(max-width:760px)').matches;
   map.fitBounds(L.latLngBounds(pts), {paddingTopLeft: [30, 30], paddingBottomRight: [30, telo ? Math.round(innerHeight * 0.36) + 20 : 30], maxZoom: 17});
   renderUt(); panel.scrollTop = 0;
+  tomegTervez(u);
+}
+
+/* ---------- akadálymentes tömegközlekedés (Budapest, BKK GTFS – tomeg.js) ---------- */
+const tomegLayer = L.layerGroup().addTo(map);
+const JARMU = {m: 'Ⓜ', v: '🚋', t: '🚎', b: '🚌', h: '⛴', H: '🚆'};
+const JARMU_NEV = {m: 'metró', v: 'villamos', t: 'troli', b: 'busz', h: 'hajó', H: 'HÉV'};
+async function tomegTervez(u) {
+  u.tomeg = null; tomegLayer.clearLayers();
+  if (!u.start || !Tomeg.budapestE(u.start) || !Tomeg.budapestE(u.cel) || Tomeg.tav(u.start, u.cel) < 900) return;
+  u.tomeg = {keres: true};
+  renderUt();
+  try {
+    await Tomeg.betolt();
+    if (u !== ut) return;
+    const r = Tomeg.tervez(u.start, u.cel);
+    u.tomeg = {opciok: r.opciok || [], hiba: r.hiba || '', valasztott: -1};
+  } catch (e) { if (u === ut) u.tomeg = {opciok: [], hiba: 'adat'}; }
+  if (u === ut) renderUt();
+}
+function tomegRajz(o) {
+  tomegLayer.clearLayers();
+  if (!o) return;
+  const minden = [];
+  for (const l of o.lepesek) {
+    if (l.tip === 'gy') {
+      L.polyline([l.a, l.b], {color: '#1d2bd8', weight: 4, opacity: .8, dashArray: '2 8', lineCap: 'round', interactive: false}).addTo(tomegLayer);
+      minden.push(l.a, l.b);
+    } else {
+      L.polyline(l.pts, {color: '#fff', weight: 10, opacity: .9, interactive: false}).addTo(tomegLayer);
+      L.polyline(l.pts, {color: l.szin, weight: 6, opacity: .95, lineJoin: 'round', interactive: false}).addTo(tomegLayer);
+      l.pts.forEach((p, i) => L.circleMarker(p, {radius: i === 0 || i === l.pts.length - 1 ? 7 : 3, color: l.szin, weight: 3, fillColor: '#fff', fillOpacity: 1, interactive: false}).addTo(tomegLayer));
+      L.marker(l.pts[0], {icon: L.divIcon({className: 'tomegjel', html: `<span style="background:${esc(l.szin)}">${JARMU[l.k] || ''} ${esc(l.vonal)}</span>`, iconSize: null}), interactive: false}).addTo(tomegLayer);
+      minden.push(...l.pts);
+    }
+  }
+  utLayer.eachLayer(x => x.setStyle?.({opacity: .25}));
+  const telo = matchMedia('(max-width:760px)').matches;
+  map.fitBounds(L.latLngBounds(minden), {paddingTopLeft: [30, 30], paddingBottomRight: [30, telo ? Math.round(innerHeight * 0.36) + 20 : 30], maxZoom: 16});
+}
+function tomegHtml(u) {
+  const tm = u.tomeg;
+  if (!tm) return '';
+  let belso;
+  if (tm.keres) belso = `<p class="small">${t('Akadálymentes járatok keresése…')}</p>`;
+  else if (tm.hiba === 'adat') belso = `<p class="small">${t('A BKK-adatok most nem tölthetők be.')}</p>`;
+  else if (tm.hiba === 'start' || tm.hiba === 'cel' || !tm.opciok.length) belso = `<p class="small">${t(tm.hiba === 'start' ? 'Az indulási pont közelében nincs akadálymentes megálló.' : tm.hiba === 'cel' ? 'A cél közelében nincs akadálymentes megálló.' : 'Nem találtam akadálymentes tömegközlekedési útvonalat.')}</p>`;
+  else belso = tm.opciok.map((o, i) => `<button type="button" class="tomegopc${tm.valasztott === i ? ' on' : ''}" data-act="tomegValaszt" data-i="${i}">
+      <span class="tido"><big>${idoSzoveg(o.perc)}</big><small>${o.atsz ? t('{0} átszállás', o.atsz) : t('átszállás nélkül')} · ${t('{0} perc gyalog', o.gyalog)}</small></span>
+      <span class="tlanc">${o.lepesek.map(l => l.tip === 'gy' ? `<span class="tgy">🚶 ${l.perc}′</span>` : `<span class="tvonal" style="background:${esc(l.szin)}">${JARMU[l.k] || ''} ${esc(l.vonal)}</span>`).join('<i>›</i>')}</span>
+      ${tm.valasztott === i ? `<ol class="tlepes">${o.lepesek.map(l => l.tip === 'gy'
+        ? `<li>🚶 ${l.nev ? t('Sétálj a(z) {0} megállóhoz', l.nev) : l.atsz ? t('Átszállás: sétálj át a másik megállóhoz') : t('Sétálj a célig')} <span class="small">(${t('kb. {0} perc', l.perc)})</span></li>`
+        : `<li><b>${JARMU[l.k] || ''} ${esc(l.vonal)}</b> ${t(JARMU_NEV[l.k] || '')} → ${esc(l.fej)}<br>${esc(l.tol)} → ${esc(l.ig)} <span class="small">(${t('{0} megálló', l.db)}, ${t('kb. {0} perc', Math.max(1, Math.round(l.menet)))}; ${t('várakozás kb. {0} perc', Math.max(1, Math.round(l.varas)))})</span>${l.akad < 100 ? `<br><span class="small">${t('A járatok {0}%-a alacsonypadlós – nézd meg a menetrendben.', l.akad)}</span>` : ''}</li>`).join('')}</ol>` : ''}
+    </button>`).join('');
+  return `<h3>🚋 ${t('Tömegközlekedéssel (akadálymentesen)')}</h3>${belso}
+    ${tm.opciok?.length ? `<p class="small">${t('Csak akadálymentes megállókat és alacsonypadlós járatokat használok (BKK-adatok). Az idő becslés a járatsűrűségből, nem pontos menetrend; a lift vagy a jármű aznap meghibásodhat.')}</p>` : ''}`;
 }
 // iPhone/iPad (az iPadOS asztali Safarinak adja ki magát, ezért az érintőképernyőt is nézzük)
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -1083,6 +1139,7 @@ function renderUt() {
   ${e ? `${e.kizart ? `<p class="small">${t('{0} „Nem járható” jelölt pontot kerültem ki.', e.kizart)}</p>` : ''}
     ${e.megj ? `<p class="msg">${esc(e.megj)}</p>` : ''}
     ${e.kozel.length ? `<h3>${t('Útközben figyelj')}</h3><ul class="list">${e.kozel.map(it => `<li><button type="button" class="st-${it.allapot}" data-act="open" data-id="${esc(it.id)}"><i class="dot${HELYEK[it.tipus] ? ' jt' : ''}"></i><b>${esc(it.nev)}</b><span></span><small>${t(TIPUS[it.tipus])} · ${stNev(it.tipus, it.allapot)}</small></button></li>`).join('')}</ul>` : ''}
+    ${tomegHtml(u)}
     <h3>${t('Merre menj?')}</h3><ol class="utlepes">${e.lepesek.map(m => `<li>${esc(utSzoveg(m))}${m.length ? ` <span class="small">(${tavSzoveg(m.length)})</span>` : ''}</li>`).join('')}</ol>
     <p class="small">${t('Az útvonal az OpenStreetMap adataiból készül; a helyszínen mindig nézd meg, valóban járható-e. Ha nem, jelöld be, hogy más is tudjon róla.')}</p>
     <div class="row"><button type="button" class="btn" data-act="utTorol">${t('Útvonal törlése')}</button></div>` : ''}`;
@@ -1853,7 +1910,13 @@ panel.addEventListener('click', async e => {
   else if (act === 'utHol' && ut) utSajatHely();
   else if (act === 'navIndit') navIndit();
   else if (act === 'utKijel' && ut) { ut.valaszt = true; ut.hiba = ''; render(); }
-  else if (act === 'utTorol') { utLayer.clearLayers(); if (ut) { ut.ered = null; ut.start = null; ut.startNev = ''; } render(); }
+  else if (act === 'tomegValaszt' && ut?.tomeg?.opciok) {
+    const i = +b.dataset.i, tm = ut.tomeg;
+    tm.valasztott = tm.valasztott === i ? -1 : i;
+    if (tm.valasztott < 0) { tomegLayer.clearLayers(); utLayer.eachLayer(x => x.setStyle?.({opacity: .9})); } else tomegRajz(tm.opciok[i]);
+    renderUt();
+  }
+  else if (act === 'utTorol') { utLayer.clearLayers(); tomegLayer.clearLayers(); if (ut) { ut.ered = null; ut.start = null; ut.startNev = ''; } render(); }
   else if (act === 'utVissza') utZar(true);
   else if (act === 'report' && it) repForm('j', it.id);
   else if (act === 'comRep') repForm('h', b.dataset.id);
