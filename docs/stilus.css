@@ -284,3 +284,5 @@ html.sotet .leaflet-container{background:#1a2026}
 .pin.osm{opacity:.85}.pin.osm.on{opacity:1}
 .pill.osm{--c:#8a94a6;color:var(--ink)}
 .dot.osm{background:#8a94a6!important}
+.pin.regi{opacity:.45;filter:grayscale(.6)}.pin.regi.on{opacity:1;filter:none}
+.friss{margin-top:8px}.friss.regi{color:#b45309;font-weight:700}

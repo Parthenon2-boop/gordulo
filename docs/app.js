@@ -139,13 +139,21 @@ const CSEPP = '<path d="M0 -37 C-3 -32 -7.5 -27.5 -7.5 -22.5 A7.5 7.5 0 0 0 7.5 
 // liftfülke fel-le nyíllal
 const LIFT = '<rect x="-8" y="-35" width="16" height="18" rx="2.5" fill="#fff"/><path d="M0 -32.5 L4 -28 H-4Z M0 -19.5 L4 -24 H-4Z" fill="var(--pinc)"/>';
 const IKON = {jatszoter: HINTA, pelenkazo: CUMI, szoptato: CSEPP, lift: LIFT};
-const pinIcon = (st, on, fajta) => L.divIcon({
-  className: 'pin' + (on ? ' on' : ''),
+const pinIcon = (st, on, fajta, regi) => L.divIcon({
+  className: 'pin' + (on ? ' on' : '') + (regi ? ' regi' : ''),
   iconSize: IKON[fajta] ? [34, 44] : [30, 40], iconAnchor: IKON[fajta] ? [17, 44] : [15, 40],
   html: IKON[fajta] ? `<svg width="34" height="44" viewBox="-17 -44 34 44" style="--pinc:${COL[st]}"><path d="M0 0 C-8 -10 -16 -17 -16 -26 A16 16 0 1 1 16 -26 C16 -17 8 -10 0 0Z" fill="${COL[st]}" stroke="#fff" stroke-width="2.5"/><g transform="translate(0 -1)">${IKON[fajta]}</g></svg>`
   : `<svg width="30" height="40" viewBox="-15 -40 30 40"><path d="M0 0 C-8 -10 -14 -17 -14 -25 A14 14 0 1 1 14 -25 C14 -17 8 -10 0 0Z" fill="${COL[st]}" stroke="#fff" stroke-width="2.5"/><circle cy="-25" r="5" fill="#fff"/></svg>`
 });
 const ll = c => [c[1], c[0]];
+// Régi az a jelölés, amit 90 napja senki nem erősített meg, vagy amire a legutóbbi visszajelzés „Már nem így van” volt.
+const REGI_NAP = 90;
+const elavult = it => {
+  if (it.osm || !it.utoljara_megerositve) return false;
+  const meg = new Date(it.utoljara_megerositve).getTime();
+  if (it.utoljara_mar_nem && new Date(it.utoljara_mar_nem).getTime() > meg && it.mar_nem_db >= it.igy_van_db) return true;
+  return Date.now() - meg > REGI_NAP * 86400000;
+};
 // az OpenStreetMapből jövő (még nem értékelt) hely: kisebb, szürke tű ugyanazzal a jellel
 const OSM_SZIN = '#8a94a6';
 const osmIcon = (on, fajta) => L.divIcon({
@@ -163,9 +171,9 @@ function drawItem(it) {
   if (it.osm) {
     lay = L.marker(ll(it.geom.coordinates), {icon: osmIcon(on, it.tipus), title: it.nev, zIndexOffset: on ? 1000 : -500, keyboard: true});
   } else if (it.tipus !== 'szakasz') {
-    lay = L.marker(ll(it.geom.coordinates), {icon: pinIcon(it.allapot, on, it.tipus),title: it.nev, zIndexOffset: on ? 1000 : 0, keyboard: true});
+    lay = L.marker(ll(it.geom.coordinates), {icon: pinIcon(it.allapot, on, it.tipus, elavult(it)), title: it.nev, zIndexOffset: on ? 1000 : 0, keyboard: true});
   } else {
-    lay = L.polyline(it.geom.coordinates.map(ll), {color: COL[it.allapot], weight: on ? 11 : 7, opacity: .9, lineCap: 'round', lineJoin: 'round'});
+    lay = L.polyline(it.geom.coordinates.map(ll), {color: COL[it.allapot], weight: on ? 11 : 7, opacity: elavult(it) && !on ? .35 : .9, dashArray: elavult(it) ? '10 10' : null, lineCap: 'round', lineJoin: 'round'});
   }
   lay.on('click', e => { if (view === 'new') { onMapClick(e); return; } L.DomEvent.stop(e); open(it.id); });
   lay.addTo(featLayer);
@@ -571,7 +579,8 @@ async function renderDetail() {
   <div class="rate"><big>${it.ertekeles_db ? tizedes(String(it.atlag)) : '–'}</big><div><div class="stars">${starStr(it.atlag)}</div><div class="small">${t('{0} értékelés', it.ertekeles_db)}</div></div></div>
   <div class="my" id="my">${user ? t('Te értékelésed:') + [1, 2, 3, 4, 5].map(i => `<button type="button" data-act="rate" data-v="${i}" aria-label="${t('{0} csillag', i)}">★</button>`).join('') : t('Értékelni belépés után tudsz.')}</div>
   <h3>${t('Még mindig így van?')}</h3>
-  <div class="valid"><button type="button" data-act="vote" data-v="1">${t('Igen, így van')} (${it.igy_van_db})</button><button type="button" data-act="vote" data-v="0">${t('Már nem')} (${it.mar_nem_db})</button></div>
+  <div class="valid"><button type="button" data-act="vote" data-v="1">✔ ${t('Ma is így van')} (${it.igy_van_db})</button><button type="button" data-act="vote" data-v="0">✖ ${t('Már nem így van')} (${it.mar_nem_db})</button></div>
+  ${it.utoljara_megerositve ? `<p class="small friss${elavult(it) ? ' regi' : ''}">${t('Utoljára megerősítve: {0}', mikor(it.utoljara_megerositve))}${it.utoljara_mar_nem && new Date(it.utoljara_mar_nem) > new Date(it.utoljara_megerositve) ? ' · ' + t('„Már nem” jelzés: {0}', mikor(it.utoljara_mar_nem)) : ''}${elavult(it) ? ' · ' + t('lehet, hogy már nem friss') : ''}</p>` : ''}
   ${it.mar_nem_db >= 3 && it.mar_nem_db > it.igy_van_db ? `<p class="small" style="margin-top:8px">${t('Többen jelezték, hogy már nem így van.')}</p>` : ''}
   <h3>${t('Hozzászólások')} (${it.hozzaszolas_db})</h3>
   <div id="coms"><p class="small">${t('Betöltés…')}</p></div>
