@@ -114,7 +114,9 @@ drop trigger if exists rejtett_ved on public.jelolesek;
 create trigger rejtett_ved before insert or update on public.jelolesek for each row execute function public.rejtett_ved();
 
 -- a nézet a j.* oszlopait a létrehozáskor rögzíti, ezért újra kell létrehozni, hogy a partner mezők is benne legyenek
-create or replace view public.jelolesek_osszes with (security_invoker = true) as
+-- (törölni kell előbb: az új oszlopok a régiek közé kerülnek, ezt a create or replace nem engedi)
+drop view if exists public.jelolesek_osszes;
+create view public.jelolesek_osszes with (security_invoker = true) as
 select j.*, p.nev as szerzo_nev,
   (select round(avg(csillag)::numeric,1) from public.ertekelesek e where e.jeloles = j.id) as atlag,
   (select count(*) from public.ertekelesek e where e.jeloles = j.id) as ertekeles_db,
