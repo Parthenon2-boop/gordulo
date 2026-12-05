@@ -72,7 +72,7 @@ textarea{resize:vertical;line-height:1.5}
 <script src="avatar.js"></script>
 <script src="admin-jelolesek.js?v=2"></script>
 <script src="admin-felhasznalok.js?v=2"></script>
-<script src="admin-rendelesek.js?v=1"></script>
+<script src="admin-rendelesek.js?v=2"></script>
 <script src="admin-visszajelzesek.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -396,7 +396,7 @@ function termekSzerk(p) {
       <label class="f" for="leiras">Leírás</label><textarea id="leiras" rows="7" maxlength="8000">${tEsc(p.leiras)}</textarea>
       <div class="seged">**félkövér** · *dőlt* · - felsorolás · [szöveg](https://link)</div>
       <label class="f" for="link">Vásárlás linkje</label><input type="text" id="link" value="${tEsc(p.link || '')}" placeholder="https://… vagy mailto:cim@pelda.hu?subject=Rendelés">
-      <div class="seged">Ide visz a „Megveszem” gomb. <b>Online fizetéshez</b> add meg a termék Gumroad-linkjét (<code>https://…gumroad.com/l/abc</code>) – a rendelés megjelenik a Rendelések fülön. Lehet <code>mailto:</code> e-mail-cím is. Üresen nincs gomb.</div>
+      <div class="seged">Ide visz a „Megveszem” gomb. <b>Online fizetéshez</b> add meg a termék Stripe fizetési linkjét (<code>https://buy.stripe.com/…</code>) – a rendelés megjelenik a Rendelések fülön. Lehet <code>mailto:</code> e-mail-cím is. Üresen nincs gomb.</div>
       <label class="csek"><input type="checkbox" id="keszleten" ${p.keszleten ? 'checked' : ''}> Készleten</label>
       <label class="csek"><input type="checkbox" id="megjelent" ${p.megjelent ? 'checked' : ''}> Megjelent a Bolt oldalon</label>
     </div>

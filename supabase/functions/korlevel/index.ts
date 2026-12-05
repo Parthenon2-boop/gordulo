@@ -1,9 +1,10 @@
-// Gördülünk – push-körlevél, rendszerértesítések és Gumroad-rendelések szinkronja.
+// Gördülünk – push-körlevél, rendszerértesítések és a bolt rendeléseinek szinkronja (Stripe, forintban; Gumroad régről).
 // Hívók:
 //   - az admin felület (docs/admin.html) a bejelentkezett moderátor JWT-jével: mod szam | proba | mindenki | valasz | hir | gumroad
 //   - az adatbázis (pg_cron, supabase/frissitesek/2026-12-05_fejlesztesek.sql) az x-titok fejléccel: mod hir | moderatorok | gumroad
 // Telepítés: supabase functions deploy korlevel --no-verify-jwt   (a hívót a függvény maga ellenőrzi)
-// Titkok: VAPID_PUBLIC, VAPID_PRIVATE, ERTESITO_TITOK (ugyanazok, mint az ertesit függvénynél), GUMROAD_TOKEN (nem kötelező)
+// Titkok: VAPID_PUBLIC, VAPID_PRIVATE, ERTESITO_TITOK (ugyanazok, mint az ertesit függvénynél),
+//         STRIPE_KULCS (korlátozott, csak olvasó kulcs: rk_live_…), GUMROAD_TOKEN (nem kötelező)
 import webpush from 'npm:web-push@3.6.7';
 import {createClient} from 'npm:@supabase/supabase-js@2.45.4';
 
@@ -47,19 +48,86 @@ async function hirKuld(id: number, kuldo: string | null) {
   return r;
 }
 
-// Gumroad-eladások behúzása a rendelesek táblába (csak a termekek.gumroad mezőben / Gumroad-linkben megadott termékeké)
-async function gumroadSzinkron() {
-  const token = Deno.env.get('GUMROAD_TOKEN');
-  if (!token) return {hiba: 'Nincs beállítva a GUMROAD_TOKEN titok (lásd az admin Rendelések fülét).'};
+type Termek = {id: number; nev: string; gumroad: string | null; link: string | null};
+
+// a bolt rendeléseinek behúzása: Stripe (forint) és – ha be van állítva – Gumroad
+async function boltSzinkron() {
   const {data: termekek} = await sb.from('termekek').select('id, nev, gumroad, link');
+  const {data: meglevo} = await sb.from('rendelesek').select('id, allapot');
+  const van = new Map((meglevo || []).map(r => [r.id as string, r.allapot as string]));
+  const vanStripe = !!Deno.env.get('STRIPE_KULCS'), vanGumroad = !!Deno.env.get('GUMROAD_TOKEN');
+  if (!vanStripe && !vanGumroad) return {hiba: 'Nincs beállítva a STRIPE_KULCS titok (lásd az admin Rendelések fülét).'};
+  const ossz = {uj: 0, frissitve: 0} as {uj: number; frissitve: number; megjegyzes?: string};
+  for (const f of [vanStripe && stripeSzinkron, vanGumroad && gumroadSzinkron]) {
+    if (!f) continue;
+    const r = await f(termekek || [], van) as {uj?: number; frissitve?: number; hiba?: string; megjegyzes?: string};
+    if (r.hiba) return r;
+    ossz.uj += r.uj || 0; ossz.frissitve += r.frissitve || 0;
+    if (r.megjegyzes) ossz.megjegyzes = r.megjegyzes;
+  }
+  if (ossz.uj || ossz.frissitve) delete ossz.megjegyzes;
+  return ossz;
+}
+
+// Stripe: a „Vásárlás linkje” egy Stripe fizetési link (https://buy.stripe.com/…); a kifizetett Checkout-munkameneteket húzzuk be
+async function stripeSzinkron(termekek: Termek[], van: Map<string, string>) {
+  const H = {Authorization: 'Bearer ' + Deno.env.get('STRIPE_KULCS')};
+  const get = async (ut: string) => {
+    const r = await fetch('https://api.stripe.com/v1/' + ut, {headers: H});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error('Stripe: ' + (j.error?.message || r.status));
+    return j;
+  };
+  const norm = (u: string) => String(u || '').trim().split(/[?#]/)[0].replace(/\/+$/, '');
+  const urlTermek = new Map(termekek.filter(t => /buy\.stripe\.com\//.test(t.link || '')).map(t => [norm(t.link!), t]));
+  if (!urlTermek.size) return {uj: 0, frissitve: 0, megjegyzes: 'Egyik terméknél sincs megadva Stripe fizetési link (https://buy.stripe.com/…).'};
+  try {
+    // fizetési link azonosítója → termék
+    const linkTermek = new Map<string, Termek>();
+    let utana = '';
+    do {
+      const j = await get('payment_links?limit=100' + (utana ? '&starting_after=' + utana : ''));
+      for (const p of j.data) { const t = urlTermek.get(norm(p.url)); if (t) linkTermek.set(p.id, t); }
+      utana = j.has_more ? j.data[j.data.length - 1].id : '';
+    } while (utana);
+    const tol = Math.floor(Date.now() / 1000) - 120 * 86400;   // az elmúlt 120 nap
+    let uj = 0, frissitve = 0, oldal = 0;
+    utana = '';
+    do {
+      const j = await get(`checkout/sessions?limit=100&status=complete&created[gte]=${tol}&expand[]=data.line_items&expand[]=data.payment_intent.latest_charge` + (utana ? '&starting_after=' + utana : ''));
+      for (const s of j.data) {
+        const t = linkTermek.get(s.payment_link);
+        if (!t || s.payment_status !== 'paid') continue;
+        const ch = s.payment_intent?.latest_charge || {};
+        const visszaterites = !!(ch.refunded || ch.disputed);
+        if (van.has(s.id)) {
+          if (visszaterites && van.get(s.id) !== 'visszaterites') { await sb.from('rendelesek').update({allapot: 'visszaterites', frissitve: new Date().toISOString()}).eq('id', s.id); frissitve++; }
+          continue;
+        }
+        const sd = s.collected_information?.shipping_details || s.shipping_details || null, cd = s.customer_details || {};
+        const a = sd?.address || null;
+        const cim = a ? {nev: sd.name, utca: [a.line1, a.line2].filter(Boolean).join(', '), varos: a.city, irsz: a.postal_code, megye: a.state, orszag: a.country, telefon: cd.phone || null} : null;
+        const tetel = s.line_items?.data?.[0];
+        await sb.from('rendelesek').insert({id: s.id, termek_id: t.id, termek_nev: tetel?.description || t.nev, email: cd.email || null,
+          nev: cd.name || sd?.name || null, cim, valtozat: null, mennyiseg: tetel?.quantity || 1,
+          osszeg: s.amount_total ?? null, penznem: s.currency || null, allapot: visszaterites ? 'visszaterites' : 'uj', letrehozva: new Date(s.created * 1000).toISOString()});
+        van.set(s.id, 'uj'); uj++;
+      }
+      utana = j.has_more ? j.data[j.data.length - 1].id : '';
+    } while (utana && ++oldal < 20);
+    return {uj, frissitve};
+  } catch (e) { return {hiba: (e as Error).message}; }
+}
+
+// Gumroad-eladások behúzása a rendelesek táblába (csak a termekek.gumroad mezőben / Gumroad-linkben megadott termékeké)
+async function gumroadSzinkron(termekek: Termek[], van: Map<string, string>) {
+  const token = Deno.env.get('GUMROAD_TOKEN');
   const kulcs = (s: string) => String(s || '').trim().replace(/\/+$/, '').split('/').pop()!.toLowerCase();
   const map = new Map<string, {id: number; nev: string}>();
-  for (const t of termekek || []) {
+  for (const t of termekek) {
     for (const k of [t.gumroad, /gumroad\.com\/l\//.test(t.link || '') ? t.link : null]) if (k) map.set(kulcs(k), {id: t.id, nev: t.nev});
   }
-  if (!map.size) return {uj: 0, frissitve: 0, megjegyzes: 'Egyik terméknél sincs megadva Gumroad-link.'};
-  const {data: meglevo} = await sb.from('rendelesek').select('id, allapot');
-  const van = new Map((meglevo || []).map(r => [r.id, r.allapot]));
+  if (!map.size) return {uj: 0, frissitve: 0};
   const utolso = new Date(Date.now() - 120 * 86400e3).toISOString().slice(0, 10);   // az elmúlt 120 nap
   let pageKey = '', uj = 0, frissitve = 0, oldal = 0;
   do {
@@ -100,7 +168,7 @@ Deno.serve(async req => {
   const titok = Deno.env.get('ERTESITO_TITOK');
   if (titok && req.headers.get('x-titok') === titok) {
     if (mod === 'hir') return valasz(await hirKuld(+hir, null));
-    if (mod === 'gumroad') return valasz(await gumroadSzinkron());
+    if (mod === 'gumroad' || mod === 'bolt') return valasz(await boltSzinkron());
     if (mod === 'moderatorok') {
       const {data: mods} = await sb.from('profiles').select('id').eq('moderator', true);
       const {data: subs} = await sb.from('push_feliratkozasok').select('id, endpoint, p256dh, auth').in('user_id', (mods || []).map(m => m.id));
@@ -117,7 +185,7 @@ Deno.serve(async req => {
   if (!prof?.moderator) return valasz({hiba: 'Ehhez admin jog kell.'}, 403);
 
   if (mod === 'hir') return valasz(await hirKuld(+hir, user.id));
-  if (mod === 'gumroad') return valasz(await gumroadSzinkron());
+  if (mod === 'gumroad' || mod === 'bolt') return valasz(await boltSzinkron());
 
   if (mod === 'valasz') {
     const {data: v} = await sb.from('visszajelzesek').select('user_id, valasz, nyelv').eq('id', vj).maybeSingle();

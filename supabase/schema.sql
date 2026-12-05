@@ -773,3 +773,16 @@ do $$ begin
   perform cron.schedule('gordulo-idozitett', '*/5 * * * *', 'select public.idozitett_ertesitesek()');
   perform cron.schedule('gordulo-napi', '0 6 * * *', 'select public.napi_osszefoglalo()');
 end $$;
+
+-- ===== 2026-12-05: Stripe (lásd supabase/frissitesek/2026-12-05_stripe.sql) =====
+create or replace function public.gumroad_szinkron() returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not exists (select 1 from public.termekek
+                 where gumroad is not null or link ilike '%gumroad.com/l/%' or link ilike '%buy.stripe.com/%') then return; end if;
+  perform net.http_post(url := 'https://snjrccztjdadjmpodhpc.supabase.co/functions/v1/korlevel',
+    body := jsonb_build_object('mod', 'bolt'),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-titok', public._titok('push_ertesit', 'x-titok')));
+end $$;
+revoke execute on function public.gumroad_szinkron() from public, anon, authenticated;
+comment on column public.rendelesek.id is 'Stripe Checkout-munkamenet (cs_…) vagy Gumroad sale_id';
