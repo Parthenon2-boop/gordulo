@@ -1,0 +1,17 @@
+{
+ "forras": "20261205.pmtiles",
+ "terkepek": [
+  {
+   "id": "budapest",
+   "nev": "Budapest",
+   "meret": 34507386,
+   "keret": [
+    47.34,
+    18.92,
+    47.62,
+    19.34
+   ],
+   "maxz": 15
+  }
+ ]
+}
