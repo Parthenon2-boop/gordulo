@@ -34,6 +34,7 @@ ${r.cim.telefon ? `<br><a href="tel:${tEsc(r.cim.telefon)}">${tEsc(r.cim.telefon
           <button class="btn kicsi" type="button" data-cimmasol="${tEsc([r.cim.nev, r.cim.utca, [r.cim.irsz, r.cim.varos].filter(Boolean).join(' '), r.cim.orszag, r.cim.telefon].filter(Boolean).join('\n'))}">Másolás</button>` : '<span class="mute">– (digitális termék)</span>'}</div></div>
       <div class="sor" style="margin-top:10px;gap:6px"><select class="valaszt" data-allapot="${tEsc(r.id)}">${Object.entries(R_ALLAPOT).map(([k, [i, s]]) => `<option value="${k}" ${r.allapot === k ? 'selected' : ''}>${i} ${s}</option>`).join('')}</select>
         <input type="text" data-megj="${tEsc(r.id)}" value="${tEsc(r.megjegyzes || '')}" placeholder="Megjegyzés (pl. csomagszám)" style="flex:1;min-width:200px">
+        ${r.email && r.allapot === 'feladva' ? `<button class="btn kicsi" type="button" data-level="${tEsc(r.id)}">✉️ Értesítés a vevőnek</button>` : ''}
         <span class="seged">${String(r.id).startsWith('cs_') ? 'Stripe' : 'Gumroad'}-azonosító: ${tEsc(r.id)}</span></div></div>`).join('')
     : `<p class="ures">${rSzur.allapot === 'uj' ? 'Nincs feladásra váró rendelés. 🎉' : 'Nincs ilyen rendelés.'}</p>`}`;
 
@@ -48,6 +49,8 @@ ${r.cim.telefon ? `<br><a href="tel:${tEsc(r.cim.telefon)}">${tEsc(r.cim.telefon
       const {error} = await tsb.from('rendelesek').update({allapot: a.value}).eq('id', a.dataset.allapot);
       if (error) return uzen(error.message, true);
       uzen(`Állapot: ${R_ALLAPOT[a.value][1]}.`); fulJelvenyek();
+      const r = data.find(x => String(x.id) === a.dataset.allapot); if (r) r.allapot = a.value;
+      if (a.value === 'feladva' && !rSzur.allapot) return rendelesek();
       if (rSzur.allapot && rSzur.allapot !== a.value) a.closest('[data-sor]').hidden = true;
     }
     if (m) { const {error} = await tsb.from('rendelesek').update({megjegyzes: m.value.trim() || null}).eq('id', m.dataset.megj); error ? uzen(error.message, true) : uzen('Megjegyzés mentve.'); }
@@ -56,5 +59,27 @@ ${r.cim.telefon ? `<br><a href="tel:${tEsc(r.cim.telefon)}">${tEsc(r.cim.telefon
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.szur !== undefined) { rSzur.allapot = b.dataset.szur; return rendelesek(); }
     if (b.dataset.cimmasol) { await navigator.clipboard.writeText(b.dataset.cimmasol); uzen('Cím kimásolva.'); }
+    if (b.dataset.level) rendelesLevel(data.find(x => String(x.id) === b.dataset.level), $t().querySelector(`[data-megj="${CSS.escape(b.dataset.level)}"]`)?.value);
   };
+}
+
+// feladáskor levél a vevőnek a saját levelezőből (előre kitöltve, a megjegyzésben megadott csomagszámmal)
+function rendelesLevel(r, megj) {
+  if (!r?.email) return;
+  const csomag = (megj ?? r.megjegyzes ?? '').trim();
+  const targy = encodeURIComponent('Feladtuk a rendelésed – Gördülünk');
+  const torzs = encodeURIComponent(`Kedves ${r.nev || 'Vásárló'}!
+
+Köszönjük a rendelésed (${r.termek_nev || 'termék'}${r.mennyiseg > 1 ? ' × ' + r.mennyiseg : ''}), ma feladtuk.` +
+    (csomag ? `
+Csomagkövetés / csomagszám: ${csomag}` : '') +
+    `
+
+A vásárlással a Gördülünk babakocsis térkép fejlesztését is támogatod – köszönjük!
+
+Üdvözlettel:
+Gördülünk
+https://gordulunk.hu`);
+  location.href = `mailto:${r.email}?subject=${targy}&body=${torzs}`;
+  uzen('A levél megnyílt a leveleződben – ott küldd el.');
 }

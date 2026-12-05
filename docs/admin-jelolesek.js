@@ -42,7 +42,8 @@ async function jelolesLista() {
   const opt = (o, v) => Object.entries(o).map(([k, s]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${s}</option>`).join('');
   const lapok = Math.ceil((count || 0) / J_LAP);
   $t().innerHTML = `<div class="sor"><h1 style="margin:0;flex:1">Jelölések <span class="mute" style="font-size:18px;font-weight:600">${count ?? 0} db</span></h1>
-      ${jelentettIds.length ? `<button class="btn" type="button" data-gyors="jelentett">🚩 ${jelentettIds.length} jelentett jelölés</button>` : ''}</div>
+      ${jelentettIds.length ? `<button class="btn" type="button" data-gyors="jelentett">🚩 ${jelentettIds.length} jelentett jelölés</button>` : ''}
+      <button class="btn" type="button" onclick="duplak()">🔁 Dupla jelölések</button></div>
     <form class="sor" id="jSzuro" style="margin-top:12px">
       <input type="text" id="jQ" placeholder="Keresés névre…" value="${tEsc(jSzur.q)}" style="flex:1;min-width:180px">
       <select id="jTipus" class="valaszt"><option value="">Minden típus</option>${opt(J_TIPUS, jSzur.tipus)}</select>
