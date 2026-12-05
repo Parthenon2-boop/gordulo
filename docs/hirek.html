@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hírek – Gördülünk</title>
+<meta name="description" content="Hírek, újdonságok és tippek babakocsis szülőknek a Gördülünk csapatától.">
+<meta name="theme-color" content="#1d2bd8">
+<link rel="icon" href="ikon.svg?v=2" type="image/svg+xml">
+<link rel="canonical" href="https://gordulunk.hu/hirek.html">
+<meta property="og:site_name" content="Gördülünk">
+<meta property="og:title" content="Hírek – Gördülünk">
+<meta property="og:image" content="https://gordulunk.hu/ikon-512.png">
+<script>try{var m=localStorage.getItem('gordulo-tema');if(m==='vilagos'||m==='sotet')document.documentElement.dataset.tema=m}catch(e){}</script>
+<link rel="stylesheet" href="lib/betu/nunito.css">
+<link rel="stylesheet" href="tartalom.css?v=1">
+</head>
+<body>
+<header class="fejlec">
+  <a class="logo" href="./"><img src="ikon.svg?v=2" width="30" height="30" alt=""> Gördülünk</a>
+  <nav aria-label="Oldalak"><a href="./">🗺️ Térkép</a><a href="hirek.html" aria-current="page">📰 Hírek</a><a href="bolt.html" id="boltLink" hidden>🛍️ Bolt</a></nav>
+</header>
+<main class="tart" id="tart"><p class="mute">Betöltés…</p></main>
+<script src="lib/supabase.js"></script>
+<script src="tartalom.js?v=1"></script>
+<script>
+const tart = document.getElementById('tart');
+const slug = new URLSearchParams(location.search).get('p');
+
+// van-e megjelent termék? csak akkor mutatjuk a Bolt linket
+tsb.from('termekek').select('id', {count: 'exact', head: true}).eq('megjelent', true)
+  .then(({count}) => { if (count) document.getElementById('boltLink').hidden = false; });
+
+async function lista() {
+  const {data, error} = await tsb.from('bejegyzesek').select('cim,slug,kivonat,borito,megjelenes,letrehozva')
+    .eq('megjelent', true).order('megjelenes', {ascending: false});
+  if (error) { tart.innerHTML = '<p class="ures">Most nem sikerült betölteni a híreket. Próbáld újra később.</p>'; return; }
+  tart.innerHTML = `<h1>Hírek</h1><p class="mute">Újdonságok, tippek és hírek babakocsis szülőknek.</p>
+  ${data.length ? `<div class="kartyak">${data.map(b => `<a class="kartya" href="?p=${encodeURIComponent(b.slug)}">
+    <div class="kep" style="${b.borito ? `background-image:url('${tEsc(kepUrl(b.borito))}')` : ''}"></div>
+    <div><h2>${tEsc(b.cim)}</h2><span class="mute" style="font-size:14px">${datum(b.megjelenes || b.letrehozva)}</span>${b.kivonat ? `<p>${tEsc(b.kivonat)}</p>` : ''}</div></a>`).join('')}</div>`
+  : '<p class="ures">Még nincs hír. Nézz vissza később!</p>'}`;
+}
+
+async function egy() {
+  const {data: b, error} = await tsb.from('bejegyzesek').select('*').eq('slug', slug).maybeSingle();
+  if (error || !b) { tart.innerHTML = '<p class="ures">Ez a hír nem található.</p><p style="text-align:center"><a class="btn" href="hirek.html">‹ Minden hír</a></p>'; return; }
+  document.title = b.cim + ' – Gördülünk';
+  const meta = document.querySelector('meta[name=description]'); if (b.kivonat) meta.content = b.kivonat;
+  tart.innerHTML = `<article class="cikk"><p><a href="hirek.html">‹ Minden hír</a></p>
+    ${b.megjelent ? '' : '<p class="cimke piros">Vázlat – csak te látod</p>'}
+    <h1>${tEsc(b.cim)}</h1><p class="mute" style="margin:0">${datum(b.megjelenes || b.letrehozva)}</p>
+    ${b.borito ? `<img class="borito" src="${tEsc(kepUrl(b.borito))}" alt="">` : ''}
+    <div class="szoveg">${jelolo(b.szoveg)}</div></article>`;
+}
+slug ? egy() : lista();
+</script>
+</body>
+</html>

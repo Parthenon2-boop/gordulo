@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolt – Gördülünk</title>
+<meta name="description" content="Termékek babakocsis szülőknek a Gördülünk csapatától.">
+<meta name="theme-color" content="#1d2bd8">
+<link rel="icon" href="ikon.svg?v=2" type="image/svg+xml">
+<link rel="canonical" href="https://gordulunk.hu/bolt.html">
+<script>try{var m=localStorage.getItem('gordulo-tema');if(m==='vilagos'||m==='sotet')document.documentElement.dataset.tema=m}catch(e){}</script>
+<link rel="stylesheet" href="lib/betu/nunito.css">
+<link rel="stylesheet" href="tartalom.css?v=1">
+</head>
+<body>
+<header class="fejlec">
+  <a class="logo" href="./"><img src="ikon.svg?v=2" width="30" height="30" alt=""> Gördülünk</a>
+  <nav aria-label="Oldalak"><a href="./">🗺️ Térkép</a><a href="hirek.html">📰 Hírek</a><a href="bolt.html" aria-current="page">🛍️ Bolt</a></nav>
+</header>
+<main class="tart szeles" id="tart"><p class="mute">Betöltés…</p></main>
+<dialog class="nagykep" id="nagykep"><img alt=""></dialog>
+<script src="lib/supabase.js"></script>
+<script src="tartalom.js?v=1"></script>
+<script>
+const tart = document.getElementById('tart'), nk = document.getElementById('nagykep');
+nk.addEventListener('click', () => nk.close());
+
+(async () => {
+  const {data, error} = await tsb.from('termekek').select('*').eq('megjelent', true)
+    .order('sorrend').order('letrehozva', {ascending: false});
+  if (error) { tart.innerHTML = '<p class="ures">Most nem sikerült betölteni a termékeket. Próbáld újra később.</p>'; return; }
+  tart.innerHTML = `<h1>Bolt</h1><p class="mute">A vásárlás gombra kattintva a termék oldalára vagy e-mailben jutsz tovább.</p>
+  ${data.length ? `<div class="racs">${data.map(p => `<div class="termek" data-id="${p.id}">
+    <button class="kep" type="button" aria-label="${tEsc(p.nev)} – kép nagyítása" style="${p.kepek[0] ? `background-image:url('${tEsc(kepUrl(p.kepek[0]))}')` : ''}" data-nagy="${tEsc(kepUrl(p.kepek[0] || ''))}"></button>
+    ${p.kepek.length > 1 ? `<div class="galeria" style="margin-top:8px">${p.kepek.map((k, i) => `<button type="button" aria-label="${i + 1}. kép" aria-pressed="${i === 0}" style="background-image:url('${tEsc(kepUrl(k))}')" data-kep="${tEsc(kepUrl(k))}"></button>`).join('')}</div>` : ''}
+    <div class="tbel"><h2>${tEsc(p.nev)}</h2>
+      <div><span class="ar">${p.ar != null ? forint(p.ar) : ''}</span> ${p.keszleten ? '<span class="cimke zold">Készleten</span>' : '<span class="cimke piros">Elfogyott</span>'}</div>
+      <div class="leir">${jelolo(p.leiras)}</div>
+      ${p.link && p.keszleten ? `<a class="btn pri" href="${tEsc(p.link)}" ${p.link.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>${p.link.startsWith('mailto:') ? '✉️ Megrendelem' : '🛒 Megveszem'}</a>` : ''}
+    </div></div>`).join('')}</div>`
+  : '<p class="ures">Hamarosan érkeznek a termékek!</p>'}`;
+})();
+
+tart.addEventListener('click', e => {
+  const g = e.target.closest('[data-kep]');
+  if (g) {
+    const t = g.closest('.termek'), fo = t.querySelector('.kep');
+    fo.style.backgroundImage = `url('${g.dataset.kep}')`; fo.dataset.nagy = g.dataset.kep;
+    t.querySelectorAll('[data-kep]').forEach(b => b.setAttribute('aria-pressed', String(b === g)));
+    return;
+  }
+  const k = e.target.closest('[data-nagy]');
+  if (k && k.dataset.nagy) { nk.querySelector('img').src = k.dataset.nagy; nk.showModal(); }
+});
+</script>
+</body>
+</html>

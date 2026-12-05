@@ -427,7 +427,7 @@ function renderAuth(mode = 'be', uzenet = '') {
     <h3>${t('Saját jelöléseim')}</h3><div id="sajatL"><p class="small">${t('Betöltés…')}</p></div>
     <div id="avSzerk"></div>
     ${nyelvValaszto()}
-    ${profil?.moderator ? `<div class="box"><b>${t('Moderátor vagy.')}</b><div class="row"><button class="btn" type="button" data-act="mod">${t('Jelentések megnyitása')}</button></div></div>` : ''}
+    ${profil?.moderator ? `<div class="box"><b>${t('Moderátor vagy.')}</b><div class="row"><button class="btn" type="button" data-act="mod">${t('Jelentések megnyitása')}</button><a class="btn" href="admin.html">🛠️ ${t('Admin felület (hírek, termékek)')}</a></div></div>` : ''}
     <p class="small" style="margin-top:24px"><a href="adatvedelem.html">${t('Adatkezelési tájékoztató')}</a></p>`;
     avDraft = avKod(profil?.avatar) ? profil.avatar : (avDraft || avVeletlen());
     avRajz();
@@ -1574,6 +1574,7 @@ function feliratok() {
   $('menuTelefon').textContent = t('Telepítsd a telefonodra'); $('menuTelefon').hidden = appban;
   $('menuBeall').textContent = t('Beállítások');
   $('menuVissza').textContent = t('Visszajelzés');
+  $('menuHirek').textContent = t('Hírek');
   document.querySelector('.legend').innerHTML = `<span><i style="background:var(--g)"></i>${t('Könnyen járható')}</span><span><i style="background:var(--y)"></i>${t('Nehézkes')}</span><span><i style="background:var(--r)"></i>${t('Nem járható')}</span><span><b class="jt"></b>${t('Helyek: játszótér, pelenkázó, szoptatóhely, lift')}</span>`;
 }
 feliratok();

@@ -151,6 +151,7 @@ const FORD = {
 'Arckifejezés': ['Expression', 'Gesichtsausdruck', 'Expression', '表情'],
   'Szakáll': ['Beard', 'Bart', 'Barbe', '胡子'],
   'Visszajelzés': ['Feedback', 'Feedback', 'Commentaires', '反馈'],
+  'Hírek': ['News', 'Neuigkeiten', 'Actualités', '新闻'],
   'Visszajelzések': ['Feedback', 'Feedback', 'Commentaires', '反馈'],
   'Javaslat': ['Idea', 'Vorschlag', 'Suggestion', '建议'],
   'Hiba': ['Bug', 'Fehler', 'Bug', '问题'],

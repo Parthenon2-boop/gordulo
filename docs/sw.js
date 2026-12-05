@@ -4,7 +4,7 @@
 //   régebbit a hálózatról frissítjük, net nélkül a régit adjuk. Előre letölteni az OSM csempeszerver szabályai miatt nem szabad.
 // - feltöltött fotók: amit már megnéztél, eltesszük (legfeljebb FOTO_MAX darabot)
 // - az adatbázist nem itt, hanem az app.js tárolja (IndexedDB)
-const CACHE = 'gordulo-v36';
+const CACHE = 'gordulo-v37';
 const CSEMPE = 'gordulo-csempek', FOTO = 'gordulo-fotok', TERKEP = 'gordulo-terkep';   // TERKEP: a letöltött offline térképek (app.js tölti le)
 const CSEMPE_MAX = 4000, FOTO_MAX = 300, CSEMPE_FRISS = 7 * 86400e3;
 const SHELL = ['./', 'index.html', 'stilus.css', 'app.js', 'nyelv.js', 'avatar.js', 'hatar.js', 'uthalo.js', 'tomeg.js', 'bkk/halozat.json', 'manifest.webmanifest', 'ikon.svg', 'ikon-192.png', 'ikon-512.png', 'adatvedelem.html',

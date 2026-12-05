@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin – Gördülünk</title>
+<link rel="icon" href="ikon.svg?v=2" type="image/svg+xml">
+<script>try{var m=localStorage.getItem('gordulo-tema');if(m==='vilagos'||m==='sotet')document.documentElement.dataset.tema=m}catch(e){}</script>
+<link rel="stylesheet" href="lib/betu/nunito.css">
+<link rel="stylesheet" href="tartalom.css?v=1">
+<style>
+body{font-size:16px}
+.tart{max-width:1200px}
+.fulek{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 20px;flex-wrap:wrap}
+.fulek button{border:0;background:none;padding:10px 16px;font-weight:700;border-bottom:3px solid transparent;cursor:pointer;color:var(--mute)}
+.fulek button[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc)}
+.sor{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tabla{width:100%;border-collapse:collapse;margin-top:14px}
+.tabla th,.tabla td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tabla th{font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.tabla td.gombok{text-align:right;white-space:nowrap}
+.tabla .bk{width:64px;height:48px;border-radius:6px;background:var(--soft) center/cover no-repeat}
+label.f{display:block;font-weight:700;margin:16px 0 4px;font-size:15px}
+input[type=text],input[type=number],input[type=email],input[type=password],input[type=url],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+textarea{resize:vertical;line-height:1.5}
+.seged{font-size:13px;color:var(--mute);margin-top:4px}
+.szerk{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+@media (max-width:900px){.szerk{grid-template-columns:1fr}}
+.elonezet{border:1px solid var(--line);border-radius:14px;padding:4px 20px 20px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.elonezet>.cimke{margin-top:14px}
+.eszkozok{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 6px}
+.eszkozok button{min-width:36px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-weight:700;padding:0 8px}
+.eszkozok button:hover{background:var(--soft)}
+#szoveg{min-height:420px;font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.borito{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.borito .bk{width:180px;aspect-ratio:16/9;border-radius:10px;background:var(--soft) center/cover no-repeat;border:1px dashed var(--line)}
+.kepsor{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.kepsor .k{position:relative;width:120px}
+.kepsor .k div{width:120px;height:120px;border-radius:10px;background:var(--soft) center/cover no-repeat}
+.kepsor .k .sor{gap:2px;justify-content:center;margin-top:4px}
+.kepsor .k .sor button{min-width:30px;height:28px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+.kepsor .fo{position:absolute;top:4px;left:4px}
+.kepsor .tolt{width:120px;height:120px;border:2px dashed var(--line);border-radius:10px;display:grid;place-items:center;cursor:pointer;color:var(--mute);font-weight:700;text-align:center;font-size:14px}
+.kepsor .tolt:hover{background:var(--soft)}
+.keptar{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-top:16px}
+.keptar .k{border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px}
+.keptar .k a{display:block;aspect-ratio:1;background:var(--soft) center/cover no-repeat}
+.keptar .k div{padding:8px;display:flex;flex-direction:column;gap:6px}
+.uzenet{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:22px;font-weight:700;z-index:10;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.uzenet.hiba{background:var(--r);color:#fff}
+.belepo{max-width:380px;margin:40px auto}
+.csek{display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:700}
+.csek input{width:20px;height:20px}
+.ket{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+@media (max-width:600px){.ket{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="fejlec">
+  <a class="logo" href="./"><img src="ikon.svg?v=2" width="30" height="30" alt=""> Gördülünk <span class="cimke">Admin</span></a>
+  <nav aria-label="Oldalak"><a href="./">🗺️ Térkép</a><a href="hirek.html" target="_blank">📰 Hírek</a><a href="bolt.html" target="_blank">🛍️ Bolt</a></nav>
+  <span id="kiVagy" class="mute" style="font-size:14px"></span>
+</header>
+<main class="tart" id="tart"><p class="mute">Betöltés…</p></main>
+<div class="uzenet" id="uzenet" role="status" hidden></div>
+<input type="file" id="fajl" accept="image/jpeg,image/png,image/webp,image/gif" hidden multiple>
+<script src="lib/supabase.js"></script>
+<script src="tartalom.js?v=1"></script>
+<script>
+const $ = id => document.getElementById(id);
+const tart = $('tart');
+let user = null, ful = 'hirek', piszkos = false;
+
+function uzen(s, hiba) {
+  const u = $('uzenet'); u.textContent = s; u.className = 'uzenet' + (hiba ? ' hiba' : ''); u.hidden = false;
+  clearTimeout(uzen.t); uzen.t = setTimeout(() => u.hidden = true, hiba ? 6000 : 2500);
+}
+addEventListener('beforeunload', e => { if (piszkos) { e.preventDefault(); e.returnValue = ''; } });
+const elvet = () => !piszkos || confirm('Van mentetlen módosítás. Elveted?');
+
+/* ---------- belépés ---------- */
+async function indul() {
+  const {data: {session}} = await tsb.auth.getSession();
+  user = session?.user || null;
+  if (!user) return belepo();
+  const {data: p} = await tsb.from('profiles').select('nev,moderator').eq('id', user.id).maybeSingle();
+  $('kiVagy').innerHTML = `${tEsc(p?.nev || user.email)} · <a href="#" id="kilep">Kilépés</a>`;
+  $('kilep').onclick = async e => { e.preventDefault(); if (!elvet()) return; await tsb.auth.signOut(); piszkos = false; location.reload(); };
+  if (!p?.moderator) {
+    tart.innerHTML = `<div class="belepo"><h1>Nincs jogosultságod</h1><p>Ezzel a fiókkal (${tEsc(user.email)}) nem lehet az admin felületet használni. Admin az, akinek a profilján be van kapcsolva a <b>moderátor</b> jog.</p></div>`;
+    return;
+  }
+  foOldal();
+}
+function belepo() {
+  tart.innerHTML = `<form class="belepo" id="belepForm"><h1>Admin belépés</h1>
+    <p class="mute">Ugyanazzal a fiókkal lépj be, mint a térképen.</p>
+    <label class="f" for="bEmail">E-mail</label><input type="email" id="bEmail" autocomplete="username" required>
+    <label class="f" for="bJelszo">Jelszó</label><input type="password" id="bJelszo" autocomplete="current-password" required>
+    <p id="bHiba" style="color:var(--r)"></p>
+    <button class="btn pri" type="submit">Belépés</button></form>`;
+  $('belepForm').onsubmit = async e => {
+    e.preventDefault();
+    const {error} = await tsb.auth.signInWithPassword({email: $('bEmail').value.trim(), password: $('bJelszo').value});
+    if (error) { $('bHiba').textContent = /invalid/i.test(error.message) ? 'Hibás e-mail vagy jelszó.' : error.message; return; }
+    indul();
+  };
+}
+
+function foOldal() {
+  const f = (k, s) => `<button type="button" role="tab" data-ful="${k}" aria-selected="${ful === k}">${s}</button>`;
+  tart.innerHTML = `<div class="fulek" role="tablist">${f('hirek', '📰 Hírek')}${f('termekek', '🛍️ Termékek')}${f('kepek', '🖼️ Képtár')}</div><div id="tartalom"></div>`;
+  tart.querySelector('.fulek').onclick = e => {
+    const b = e.target.closest('[data-ful]'); if (!b || !elvet()) return;
+    piszkos = false; ful = b.dataset.ful; foOldal();
+  };
+  ({hirek: hirLista, termekek: termekLista, kepek: keptar})[ful]();
+}
+const $t = () => $('tartalom');
+
+/* ---------- képfeltöltés: nagy képet 1920 px-re kicsinyítünk ---------- */
+function fajlValaszt(tobb) {
+  return new Promise(ok => {
+    const f = $('fajl'); f.multiple = !!tobb; f.value = '';
+    f.onchange = () => ok([...f.files]); f.click();
+  });
+}
+async function kicsinyit(file) {
+  if (file.type === 'image/gif') return file;                       // animáció megmaradjon
+  const img = await createImageBitmap(file).catch(() => null);
+  if (!img) return file;
+  const max = 1920, a = Math.min(1, max / Math.max(img.width, img.height));
+  if (a === 1 && file.size < 900e3) return file;
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * a); c.height = Math.round(img.height * a);
+  const g = c.getContext('2d');
+  if (file.type !== 'image/png') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+  g.drawImage(img, 0, 0, c.width, c.height);
+  const tipus = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';  // átlátszóság megmarad
+  return await new Promise(r => c.toBlob(r, tipus, 0.86));
+}
+async function feltolt(file, mappa) {
+  const b = await kicsinyit(file);
+  const kit = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif'}[b.type] || 'jpg';
+  const ut = `${mappa}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${kit}`;
+  const {error} = await tsb.storage.from('tartalom').upload(ut, b, {contentType: b.type, cacheControl: '31536000'});
+  if (error) throw error;
+  return ut;
+}
+
+/* ---------- HÍREK ---------- */
+async function hirLista() {
+  $t().innerHTML = '<p class="mute">Betöltés…</p>';
+  const {data, error} = await tsb.from('bejegyzesek').select('id,cim,slug,borito,megjelent,megjelenes,frissitve').order('letrehozva', {ascending: false});
+  if (error) return $t().innerHTML = hibaSzoveg(error);
+  $t().innerHTML = `<div class="sor"><h1 style="margin:0;flex:1">Hírek</h1><button class="btn pri" type="button" id="ujHir">➕ Új hír</button></div>
+    ${data.length ? `<table class="tabla"><thead><tr><th></th><th>Cím</th><th>Állapot</th><th>Módosítva</th><th></th></tr></thead><tbody>
+    ${data.map(b => `<tr><td><div class="bk" style="${b.borito ? `background-image:url('${tEsc(kepUrl(b.borito))}')` : ''}"></div></td>
+      <td><b>${tEsc(b.cim)}</b><div class="seged">/hirek.html?p=${tEsc(b.slug)}</div></td>
+      <td>${b.megjelent ? `<span class="cimke zold">Megjelent</span>` : '<span class="cimke">Vázlat</span>'}</td>
+      <td class="mute">${datum(b.frissitve)}</td>
+      <td class="gombok"><a class="btn kicsi" href="hirek.html?p=${encodeURIComponent(b.slug)}" target="_blank">Megnéz</a>
+        <button class="btn kicsi" type="button" data-szerk="${b.id}">Szerkeszt</button>
+        <button class="btn kicsi vesz" type="button" data-torol="${b.id}" data-cim="${tEsc(b.cim)}">Töröl</button></td></tr>`).join('')}
+    </tbody></table>` : '<p class="ures">Még nincs hír. Kattints az „Új hír” gombra!</p>'}`;
+  $('ujHir').onclick = () => hirSzerk(null);
+  $t().onclick = async e => {
+    const sz = e.target.closest('[data-szerk]'), t = e.target.closest('[data-torol]');
+    if (sz) hirSzerk(data.find(b => b.id == sz.dataset.szerk).id);
+    if (t && confirm(`Biztosan törlöd: „${t.dataset.cim}”?`)) {
+      const {error} = await tsb.from('bejegyzesek').delete().eq('id', t.dataset.torol);
+      error ? uzen(error.message, true) : (uzen('Törölve.'), hirLista());
+    }
+  };
+}
+
+async function hirSzerk(id) {
+  let b = {cim: '', slug: '', kivonat: '', szoveg: '', borito: null, megjelent: false};
+  if (id) {
+    const {data, error} = await tsb.from('bejegyzesek').select('*').eq('id', id).single();
+    if (error) return uzen(error.message, true);
+    b = data;
+  }
+  let sajatSlug = !!id;
+  $t().onclick = null;
+  $t().innerHTML = `<div class="sor" style="margin-bottom:8px"><button class="btn" type="button" id="vissza">‹ Hírek</button>
+      <h1 style="margin:0;flex:1;font-size:26px">${id ? 'Hír szerkesztése' : 'Új hír'}</h1>
+      <label class="csek" style="margin:0"><input type="checkbox" id="megjelent" ${b.megjelent ? 'checked' : ''}> Megjelent (mindenki látja)</label>
+      <button class="btn pri" type="button" id="ment">💾 Mentés</button></div>
+    <div class="szerk"><div>
+      <label class="f" for="cim">Cím</label><input type="text" id="cim" maxlength="160" value="${tEsc(b.cim)}" required>
+      <label class="f" for="slug">Webcím</label><input type="text" id="slug" maxlength="100" value="${tEsc(b.slug)}">
+      <div class="seged">gordulunk.hu/hirek.html?p=<b id="slugMutat">${tEsc(b.slug)}</b> – csak kisbetű, szám és kötőjel</div>
+      <label class="f" for="kivonat">Rövid összefoglaló <span class="mute" style="font-weight:400">(a listában és a megosztásnál látszik)</span></label>
+      <textarea id="kivonat" rows="2" maxlength="400">${tEsc(b.kivonat)}</textarea>
+      <label class="f">Borítókép</label>
+      <div class="borito"><div class="bk" id="boritoKep"></div><div class="sor">
+        <button class="btn kicsi" type="button" id="boritoFel">📷 Kép feltöltése</button>
+        <button class="btn kicsi" type="button" id="boritoLe">Eltávolítás</button></div></div>
+      <label class="f" for="szoveg">Szöveg</label>
+      <div class="eszkozok" id="eszk">
+        <button type="button" data-e="h2" title="Alcím">H</button><button type="button" data-e="b" title="Félkövér"><b>B</b></button>
+        <button type="button" data-e="i" title="Dőlt"><i>I</i></button><button type="button" data-e="ul" title="Felsorolás">• Lista</button>
+        <button type="button" data-e="q" title="Idézet">❝</button><button type="button" data-e="a" title="Link">🔗 Link</button>
+        <button type="button" data-e="kep" title="Kép beszúrása">🖼️ Kép</button></div>
+      <textarea id="szoveg" maxlength="60000">${tEsc(b.szoveg)}</textarea>
+      <div class="seged"># Alcím · **félkövér** · *dőlt* · [szöveg](https://link) · - felsorolás · &gt; idézet · üres sor = új bekezdés</div>
+    </div>
+    <div class="elonezet"><span class="cimke">Előnézet</span><div class="cikk" id="elo"></div></div></div>`;
+
+  const frissit = () => {
+    $('slugMutat').textContent = $('slug').value;
+    $('boritoKep').style.backgroundImage = b.borito ? `url('${kepUrl(b.borito)}')` : '';
+    $('elo').innerHTML = `<h1>${tEsc($('cim').value) || '<span class="mute">Cím</span>'}</h1>
+      ${b.borito ? `<img class="borito" src="${tEsc(kepUrl(b.borito))}" alt="">` : ''}<div class="szoveg">${jelolo($('szoveg').value)}</div>`;
+  };
+  const valt = () => { piszkos = true; frissit(); };
+  frissit();
+  $('cim').oninput = () => { if (!sajatSlug) $('slug').value = slugbol($('cim').value); valt(); };
+  $('slug').oninput = () => { sajatSlug = true; valt(); };
+  $('slug').onchange = () => { $('slug').value = slugbol($('slug').value); valt(); };
+  ['kivonat', 'szoveg', 'megjelent'].forEach(k => $(k).addEventListener('input', valt));
+  $('vissza').onclick = () => { if (elvet()) { piszkos = false; hirLista(); } };
+  $('boritoFel').onclick = async () => {
+    const [f] = await fajlValaszt(false); if (!f) return;
+    uzen('Feltöltés…');
+    try { b.borito = await feltolt(f, 'hirek'); valt(); uzen('Kép feltöltve.'); } catch (e) { uzen(e.message, true); }
+  };
+  $('boritoLe').onclick = () => { b.borito = null; valt(); };
+
+  const sz = $('szoveg');
+  const beszur = (elo, utana = '', alap = '') => {
+    const a = sz.selectionStart, v = sz.selectionEnd, kij = sz.value.slice(a, v) || alap;
+    sz.setRangeText(elo + kij + utana, a, v, 'end');
+    if (!sz.value.slice(a, v)) { sz.selectionStart = a + elo.length; sz.selectionEnd = a + elo.length + kij.length; }
+    sz.focus(); valt();
+  };
+  const sorEleje = () => { const a = sz.selectionStart; return a === 0 || sz.value[a - 1] === '\n' ? '' : '\n'; };
+  $('eszk').onclick = async e => {
+    const k = e.target.closest('[data-e]')?.dataset.e;
+    if (k === 'h2') beszur(sorEleje() + '# ', '', 'Alcím');
+    if (k === 'b') beszur('**', '**', 'félkövér');
+    if (k === 'i') beszur('*', '*', 'dőlt');
+    if (k === 'ul') beszur(sorEleje() + '- ', '', 'elem');
+    if (k === 'q') beszur(sorEleje() + '> ', '', 'idézet');
+    if (k === 'a') { const u = prompt('Link címe (https://…):', 'https://'); if (u && u !== 'https://') beszur('[', `](${u.trim()})`, 'link szövege'); }
+    if (k === 'kep') {
+      const fajlok = await fajlValaszt(true); if (!fajlok.length) return;
+      const hely = sz.selectionEnd; let ki = '';
+      for (const f of fajlok) {
+        uzen(`Feltöltés: ${f.name}…`);
+        try { ki += `\n![](${kepUrl(await feltolt(f, 'hirek'))})\n`; } catch (er) { uzen(er.message, true); }
+      }
+      if (ki) { sz.setRangeText(ki + '\n', hely, hely, 'end'); sz.focus(); valt(); uzen('Kép beszúrva. A [ ] közé írhatsz képaláírást.'); }
+    }
+  };
+
+  $('ment').onclick = async () => {
+    const adat = {cim: $('cim').value.trim(), slug: slugbol($('slug').value) || slugbol($('cim').value),
+      kivonat: $('kivonat').value.trim(), szoveg: sz.value, borito: b.borito, megjelent: $('megjelent').checked};
+    if (!adat.cim) return uzen('Adj címet a hírnek.', true);
+    if (!adat.slug) return uzen('Adj meg webcímet.', true);
+    $('ment').disabled = true;
+    const q = id ? tsb.from('bejegyzesek').update(adat).eq('id', id) : tsb.from('bejegyzesek').insert(adat);
+    const {data, error} = await q.select('id').single();
+    $('ment').disabled = false;
+    if (error) return uzen(/duplicate|unique/i.test(error.message) ? 'Ez a webcím már foglalt, adj meg másikat.' : error.message, true);
+    piszkos = false; $('slug').value = adat.slug;
+    uzen(adat.megjelent ? 'Mentve, megjelent.' : 'Mentve vázlatként.');
+    if (!id) hirSzerk(data.id);
+  };
+}
+
+/* ---------- TERMÉKEK ---------- */
+async function termekLista() {
+  $t().innerHTML = '<p class="mute">Betöltés…</p>';
+  const {data, error} = await tsb.from('termekek').select('*').order('sorrend').order('letrehozva', {ascending: false});
+  if (error) return $t().innerHTML = hibaSzoveg(error);
+  $t().innerHTML = `<div class="sor"><h1 style="margin:0;flex:1">Termékek</h1><button class="btn pri" type="button" id="ujTermek">➕ Új termék</button></div>
+    ${data.length ? `<table class="tabla"><thead><tr><th></th><th>Név</th><th>Ár</th><th>Állapot</th><th>Sorrend</th><th></th></tr></thead><tbody>
+    ${data.map(p => `<tr><td><div class="bk" style="${p.kepek[0] ? `background-image:url('${tEsc(kepUrl(p.kepek[0]))}')` : ''}"></div></td>
+      <td><b>${tEsc(p.nev)}</b></td><td>${p.ar != null ? forint(p.ar) : '<span class="mute">–</span>'}</td>
+      <td>${p.megjelent ? '<span class="cimke zold">Megjelent</span>' : '<span class="cimke">Rejtett</span>'} ${p.keszleten ? '' : '<span class="cimke piros">Elfogyott</span>'}</td>
+      <td>${p.sorrend}</td>
+      <td class="gombok"><button class="btn kicsi" type="button" data-szerk="${p.id}">Szerkeszt</button>
+        <button class="btn kicsi vesz" type="button" data-torol="${p.id}" data-cim="${tEsc(p.nev)}">Töröl</button></td></tr>`).join('')}
+    </tbody></table>` : '<p class="ures">Még nincs termék. A Bolt oldal csak akkor látszik a Hírek mellett, ha van megjelent termék.</p>'}`;
+  $('ujTermek').onclick = () => termekSzerk(null);
+  $t().onclick = async e => {
+    const sz = e.target.closest('[data-szerk]'), t = e.target.closest('[data-torol]');
+    if (sz) termekSzerk(data.find(p => p.id == sz.dataset.szerk));
+    if (t && confirm(`Biztosan törlöd: „${t.dataset.cim}”?`)) {
+      const {error} = await tsb.from('termekek').delete().eq('id', t.dataset.torol);
+      error ? uzen(error.message, true) : (uzen('Törölve.'), termekLista());
+    }
+  };
+}
+
+function termekSzerk(p) {
+  const id = p?.id;
+  p = p ? {...p, kepek: [...p.kepek]} : {nev: '', leiras: '', ar: null, kepek: [], link: '', keszleten: true, megjelent: false, sorrend: 0};
+  $t().onclick = null;
+  $t().innerHTML = `<div class="sor" style="margin-bottom:8px"><button class="btn" type="button" id="vissza">‹ Termékek</button>
+      <h1 style="margin:0;flex:1;font-size:26px">${id ? 'Termék szerkesztése' : 'Új termék'}</h1>
+      <button class="btn pri" type="button" id="ment">💾 Mentés</button></div>
+    <div class="szerk"><div>
+      <label class="f" for="nev">Név</label><input type="text" id="nev" maxlength="120" value="${tEsc(p.nev)}">
+      <div class="ket"><div><label class="f" for="ar">Ár (Ft)</label><input type="number" id="ar" min="0" step="1" value="${p.ar ?? ''}" placeholder="üresen: nincs ár kiírva"></div>
+      <div><label class="f" for="sorrend">Sorrend</label><input type="number" id="sorrend" step="1" value="${p.sorrend}"><div class="seged">Kisebb szám = előrébb</div></div></div>
+      <label class="f">Képek <span class="mute" style="font-weight:400">(az első a fő kép)</span></label><div class="kepsor" id="kepsor"></div>
+      <label class="f" for="leiras">Leírás</label><textarea id="leiras" rows="7" maxlength="8000">${tEsc(p.leiras)}</textarea>
+      <div class="seged">**félkövér** · *dőlt* · - felsorolás · [szöveg](https://link)</div>
+      <label class="f" for="link">Vásárlás linkje</label><input type="text" id="link" value="${tEsc(p.link || '')}" placeholder="https://… vagy mailto:cim@pelda.hu?subject=Rendelés">
+      <div class="seged">Ide visz a „Megveszem” gomb: webshop, űrlap, vagy <code>mailto:</code> e-mail-cím. Üresen nincs gomb.</div>
+      <label class="csek"><input type="checkbox" id="keszleten" ${p.keszleten ? 'checked' : ''}> Készleten</label>
+      <label class="csek"><input type="checkbox" id="megjelent" ${p.megjelent ? 'checked' : ''}> Megjelent a Bolt oldalon</label>
+    </div>
+    <div class="elonezet"><span class="cimke">Előnézet</span><div class="racs" style="grid-template-columns:minmax(0,300px)" id="elo"></div></div></div>`;
+
+  const frissit = () => {
+    $('kepsor').innerHTML = p.kepek.map((k, i) => `<div class="k"><div style="background-image:url('${tEsc(kepUrl(k))}')"></div>
+      ${i === 0 ? '<span class="cimke fo">Fő kép</span>' : ''}
+      <div class="sor"><button type="button" data-bal="${i}" title="Előre" ${i === 0 ? 'disabled' : ''}>◀</button>
+      <button type="button" data-jobb="${i}" title="Hátra" ${i === p.kepek.length - 1 ? 'disabled' : ''}>▶</button>
+      <button type="button" data-ki="${i}" title="Eltávolítás">✕</button></div></div>`).join('')
+      + '<button type="button" class="tolt" id="kepFel">📷<br>Képek<br>hozzáadása</button>';
+    const ar = $('ar').value === '' ? null : +$('ar').value, link = $('link').value.trim();
+    $('elo').innerHTML = `<div class="termek"><div class="kep" style="${p.kepek[0] ? `background-image:url('${tEsc(kepUrl(p.kepek[0]))}')` : ''}"></div>
+      <div class="tbel"><h2>${tEsc($('nev').value) || '<span class="mute">Név</span>'}</h2>
+      <div><span class="ar">${ar != null ? forint(ar) : ''}</span> ${$('keszleten').checked ? '<span class="cimke zold">Készleten</span>' : '<span class="cimke piros">Elfogyott</span>'}</div>
+      <div class="leir">${jelolo($('leiras').value)}</div>
+      ${link && $('keszleten').checked ? `<span class="btn pri">${link.startsWith('mailto:') ? '✉️ Megrendelem' : '🛒 Megveszem'}</span>` : ''}</div></div>`;
+  };
+  const valt = () => { piszkos = true; frissit(); };
+  frissit();
+  ['nev', 'ar', 'sorrend', 'leiras', 'link', 'keszleten', 'megjelent'].forEach(k => $(k).addEventListener('input', valt));
+  $('vissza').onclick = () => { if (elvet()) { piszkos = false; termekLista(); } };
+  $('kepsor').onclick = async e => {
+    const g = e.target.closest('button'); if (!g) return;
+    const d = g.dataset, cs = (a, b) => [p.kepek[a], p.kepek[b]] = [p.kepek[b], p.kepek[a]];
+    if (d.bal) cs(+d.bal, +d.bal - 1);
+    if (d.jobb) cs(+d.jobb, +d.jobb + 1);
+    if (d.ki) p.kepek.splice(+d.ki, 1);
+    if (g.id === 'kepFel') {
+      for (const f of await fajlValaszt(true)) {
+        uzen(`Feltöltés: ${f.name}…`);
+        try { p.kepek.push(await feltolt(f, 'termekek')); frissit(); uzen('Kép feltöltve.'); } catch (er) { uzen(er.message, true); }
+      }
+    }
+    valt();
+  };
+  $('ment').onclick = async () => {
+    let link = $('link').value.trim();
+    if (link && !/^(https?:\/\/|mailto:)/.test(link)) link = link.includes('@') && !link.includes('/') ? 'mailto:' + link : 'https://' + link;
+    const adat = {nev: $('nev').value.trim(), leiras: $('leiras').value, ar: $('ar').value === '' ? null : Math.round(+$('ar').value),
+      kepek: p.kepek, link: link || null, keszleten: $('keszleten').checked, megjelent: $('megjelent').checked, sorrend: Math.round(+$('sorrend').value || 0)};
+    if (!adat.nev) return uzen('Adj nevet a terméknek.', true);
+    $('ment').disabled = true;
+    const q = id ? tsb.from('termekek').update(adat).eq('id', id) : tsb.from('termekek').insert(adat);
+    const {data, error} = await q.select('*').single();
+    $('ment').disabled = false;
+    if (error) return uzen(error.message, true);
+    piszkos = false; $('link').value = adat.link || '';
+    uzen(adat.megjelent ? 'Mentve, megjelent.' : 'Mentve (rejtett).');
+    if (!id) termekSzerk(data);
+  };
+}
+
+/* ---------- KÉPTÁR ---------- */
+async function keptar() {
+  $t().onclick = null;
+  $t().innerHTML = '<p class="mute">Betöltés…</p>';
+  const mappak = ['hirek', 'termekek', 'egyeb'];
+  const [lista, bej, ter] = await Promise.all([
+    Promise.all(mappak.map(m => tsb.storage.from('tartalom').list(m, {limit: 1000, sortBy: {column: 'created_at', order: 'desc'}})
+      .then(r => (r.data || []).filter(f => f.id).map(f => ({...f, ut: `${m}/${f.name}`}))))).then(x => x.flat()),
+    tsb.from('bejegyzesek').select('szoveg,borito'), tsb.from('termekek').select('kepek')]);
+  const minden = JSON.stringify([bej.data, ter.data]);
+  lista.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  $t().innerHTML = `<div class="sor"><h1 style="margin:0;flex:1">Képtár</h1><button class="btn pri" type="button" id="kepFel">📷 Képek feltöltése</button></div>
+    <p class="mute">Ide feltöltött képek linkjét bárhová beillesztheted. A „Nincs használva” képek egyik hírben és termékben sem szerepelnek.</p>
+    ${lista.length ? `<div class="keptar">${lista.map(f => {
+      const url = kepUrl(f.ut), hasznalt = minden.includes(f.ut);
+      return `<div class="k"><a href="${tEsc(url)}" target="_blank" style="background-image:url('${tEsc(url)}')" aria-label="${tEsc(f.name)}"></a>
+        <div><span>${hasznalt ? '<span class="cimke zold">Használva</span>' : '<span class="cimke">Nincs használva</span>'} <span class="mute">${Math.round((f.metadata?.size || 0) / 1024)} KB</span></span>
+        <div class="sor" style="gap:6px"><button class="btn kicsi" type="button" data-masol="${tEsc(url)}">Link másolása</button>
+        <button class="btn kicsi vesz" type="button" data-torol="${tEsc(f.ut)}" data-hasznalt="${hasznalt}">Töröl</button></div></div></div>`;
+    }).join('')}</div>` : '<p class="ures">Még nincs feltöltött kép.</p>'}`;
+  $('kepFel').onclick = async () => {
+    const fajlok = await fajlValaszt(true); if (!fajlok.length) return;
+    for (const f of fajlok) { uzen(`Feltöltés: ${f.name}…`); try { await feltolt(f, 'egyeb'); } catch (e) { uzen(e.message, true); } }
+    keptar();
+  };
+  $t().onclick = async e => {
+    const m = e.target.closest('[data-masol]'), t = e.target.closest('[data-torol]');
+    if (m) { await navigator.clipboard.writeText(`![](${m.dataset.masol})`); uzen('Kimásolva – illeszd be a hír szövegébe.'); }
+    if (t && confirm(t.dataset.hasznalt === 'true' ? 'Ez a kép használatban van! Ha törlöd, ott eltűnik. Biztosan törlöd?' : 'Biztosan törlöd a képet?')) {
+      const {error} = await tsb.storage.from('tartalom').remove([t.dataset.torol]);
+      error ? uzen(error.message, true) : (uzen('Törölve.'), keptar());
+    }
+  };
+}
+
+const hibaSzoveg = e => /relation|does not exist|schema cache/i.test(e.message)
+  ? '<p class="ures">Az adatbázisban még nincsenek meg a hírek/termékek táblái. Futtasd a <code>supabase/frissitesek/2026-12-05_admin_tartalom.sql</code> fájlt a Supabase SQL-szerkesztőben.</p>'
+  : `<p class="ures">Hiba: ${tEsc(e.message)}</p>`;
+
+tsb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT') location.reload(); });
+indul();
+</script>
+</body>
+</html>

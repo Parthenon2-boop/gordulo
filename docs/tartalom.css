@@ -1,0 +1,57 @@
+/* Gördülünk – hírek, bolt, admin */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12161a);--ink:light-dark(#16202a,#e9eef2);--mute:light-dark(#5b6671,#9aa6b1);--line:light-dark(#e6e1d7,#2a3239);--soft:light-dark(#f6f3ed,#1a2026);--g:#1f9d55;--r:#d93a2b;--acc:light-dark(#1d2bd8,#7d87ff);--accink:light-dark(#fff,#0b0e2a)}
+:root[data-tema=vilagos]{color-scheme:light}:root[data-tema=sotet]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+img{max-width:100%;height:auto}
+.fejlec{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px max(16px,3vw);border-bottom:1px solid var(--line)}
+.fejlec .logo{display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font-weight:800;font-size:21px;letter-spacing:-.02em}
+.fejlec nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.fejlec nav a{padding:6px 12px;border-radius:18px;text-decoration:none;color:var(--ink);font-weight:700;font-size:15px}
+.fejlec nav a:hover{background:var(--soft)}.fejlec nav a[aria-current]{background:var(--soft);color:var(--acc)}
+.tart{max-width:760px;margin:0 auto;padding:28px 20px 72px}
+.szeles{max-width:1080px}
+h1{font-size:34px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+.mute{color:var(--mute)}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 16px;border-radius:21px;border:1px solid var(--line);background:var(--bg);font-weight:700;text-decoration:none;color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+.btn.pri:hover{background:color-mix(in srgb,var(--acc) 85%,#000)}
+.btn.vesz{color:var(--r);border-color:color-mix(in srgb,var(--r) 40%,var(--line))}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.kicsi{min-height:34px;padding:0 12px;font-size:14px}
+/* hírlista */
+.kartyak{display:grid;gap:18px;margin-top:22px}
+.kartya{display:grid;grid-template-columns:200px 1fr;gap:16px;padding:14px;border:1px solid var(--line);border-radius:16px;text-decoration:none;color:inherit}
+.kartya:hover{background:var(--soft)}
+.kartya .kep{aspect-ratio:4/3;border-radius:10px;background:var(--soft) center/cover no-repeat}
+.kartya h2{margin:0 0 4px;font-size:21px;line-height:1.25}
+.kartya p{margin:6px 0 0;color:var(--mute);font-size:16px}
+@media (max-width:560px){.kartya{grid-template-columns:1fr}}
+/* cikk */
+.cikk .borito{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;margin:12px 0 8px}
+.szoveg h2{font-size:24px;margin:28px 0 6px;line-height:1.25}.szoveg h3{font-size:20px;margin:22px 0 4px}.szoveg h4{font-size:18px;margin:18px 0 4px}
+.szoveg figure{margin:18px 0}.szoveg figure img{border-radius:12px;display:block}
+.szoveg figcaption{color:var(--mute);font-size:14px;margin-top:4px}
+.szoveg blockquote{margin:14px 0;padding:6px 16px;border-left:4px solid var(--acc);background:var(--soft);border-radius:0 10px 10px 0}
+/* bolt */
+.racs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;margin-top:22px}
+.termek{border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.termek .kep{aspect-ratio:1;background:var(--soft) center/cover no-repeat;cursor:zoom-in;border:0;padding:0;width:100%}
+.termek .tbel{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.termek h2{margin:0;font-size:19px;line-height:1.25}
+.termek .ar{font-weight:800;font-size:19px}
+.termek .leir{color:var(--mute);font-size:15px;flex:1}
+.termek .leir p{margin:0 0 6px}
+.cimke{display:inline-block;padding:1px 9px;border-radius:10px;font-size:13px;font-weight:700;background:var(--soft);color:var(--mute)}
+.cimke.zold{color:var(--g)}.cimke.piros{color:var(--r)}
+.galeria{display:flex;gap:6px;padding:0 14px;overflow-x:auto}
+.galeria button{width:48px;height:48px;flex:none;border-radius:8px;border:2px solid transparent;background:center/cover no-repeat;cursor:pointer;padding:0}
+.galeria button[aria-pressed=true]{border-color:var(--acc)}
+.ures{padding:40px 0;text-align:center;color:var(--mute)}
+dialog.nagykep{border:0;padding:0;background:transparent;max-width:95vw;max-height:95vh}
+dialog.nagykep::backdrop{background:rgba(0,0,0,.8)}
+dialog.nagykep img{max-width:95vw;max-height:95vh;display:block;border-radius:8px}
