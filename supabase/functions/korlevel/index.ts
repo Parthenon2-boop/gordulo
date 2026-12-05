@@ -8,7 +8,17 @@
 import webpush from 'npm:web-push@3.6.7';
 import {createClient} from 'npm:@supabase/supabase-js@2.86.0';
 
-const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+// szerverkulcs: az új fajta (sb_secret_…, a SUPABASE_SECRET_KEYS-ben) ha van, különben a régi service_role
+function szerverKulcs(): [string, string] {
+  try {
+    const t = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}');
+    const k = t.default || Object.values(t)[0];
+    if (k) return [String(k), 'SUPABASE_SECRET_KEYS'];
+  } catch (_) { /* nincs */ }
+  return [Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '', 'SUPABASE_SERVICE_ROLE_KEY'];
+}
+const [SZK, SZK_FORRAS] = szerverKulcs();
+const sb = createClient(Deno.env.get('SUPABASE_URL')!, SZK, {auth: {persistSession: false, autoRefreshToken: false}});
 webpush.setVapidDetails('https://gordulunk.hu', Deno.env.get('VAPID_PUBLIC')!, Deno.env.get('VAPID_PRIVATE')!);
 
 const CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-region', 'Access-Control-Allow-Methods': 'POST, OPTIONS'};
@@ -187,8 +197,8 @@ Deno.serve(async req => {
   if (mHiba) return valasz({hiba: 'Adatbázis: ' + mHiba.message}, 500);
   if (!moderator) return valasz({hiba: 'Ehhez admin jog kell.'}, 403);
   // a szerverkulcs működik-e? (ha nem, érthető hibát adunk, nem csendben üres listát)
-  const {error: sHiba} = await sb.from('push_feliratkozasok').select('id', {head: true, count: 'exact'});
-  if (sHiba) return valasz({hiba: 'Szerverkulcs: ' + sHiba.message}, 500);
+  const {error: sHiba, status: sKod} = await sb.from('push_feliratkozasok').select('id').limit(1);
+  if (sHiba) return valasz({hiba: `Szerverkulcs (${SZK_FORRAS}, ${SZK.slice(0, 9)}…, HTTP ${sKod}): ${sHiba.message || sHiba.code || '?'}`}, 500);
 
   if (mod === 'hir') return valasz(await hirKuld(+hir, user.id));
   if (mod === 'gumroad' || mod === 'bolt') return valasz(await boltSzinkron());
