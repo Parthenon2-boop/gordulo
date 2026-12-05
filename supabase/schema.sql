@@ -383,3 +383,43 @@ create policy tartalom_olvas on storage.objects for select using (bucket_id = 't
 create policy tartalom_feltolt on storage.objects for insert to authenticated with check (bucket_id = 'tartalom' and public.moderator_e());
 create policy tartalom_modosit on storage.objects for update to authenticated using (bucket_id = 'tartalom' and public.moderator_e());
 create policy tartalom_torol on storage.objects for delete to authenticated using (bucket_id = 'tartalom' and public.moderator_e());
+
+-- ===== 2026-12-05: push-körlevél (supabase/functions/korlevel) =====
+-- a felhasználó kérheti-e a híreket is (a Beállításokban kapcsolható ki/be)
+alter table public.push_feliratkozasok add column if not exists hirek boolean not null default true;
+
+-- kiküldött körlevelek naplója (csak az admin látja; a függvény írja)
+create table if not exists public.korlevelek (
+  id bigint generated always as identity primary key,
+  cim text not null,
+  szoveg text not null,
+  url text,
+  kuldve integer not null default 0,
+  sikertelen integer not null default 0,
+  kuldo uuid references public.profiles(id) on delete set null,
+  letrehozva timestamptz not null default now()
+);
+alter table public.korlevelek enable row level security;
+drop policy if exists korlevel_olvas on public.korlevelek;
+create policy korlevel_olvas on public.korlevelek for select to authenticated using (public.moderator_e());
+revoke all on public.korlevelek from anon, authenticated;
+grant select on public.korlevelek to authenticated;
+
+-- ===== 2026-12-05: válasz a visszajelzésekre =====
+alter table public.visszajelzesek add column if not exists valasz text check (valasz is null or char_length(valasz) <= 3000);
+alter table public.visszajelzesek add column if not exists valasz_ido timestamptz;
+alter table public.visszajelzesek add column if not exists valasz_olvasva boolean not null default false;
+
+-- a beküldő látja a saját üzeneteit és a válaszokat
+drop policy if exists vj_sajat_olvas on public.visszajelzesek;
+create policy vj_sajat_olvas on public.visszajelzesek for select to authenticated using (user_id = auth.uid());
+-- írni továbbra is csak a moderátor írhat (vj_mod_ir)
+grant update (kesz, valasz, valasz_ido, valasz_olvasva) on public.visszajelzesek to authenticated;
+
+-- a beküldő „elolvasta” jelzése (csak a saját soraira, csak ezt az egy mezőt)
+create or replace function public.vj_olvasva() returns void
+language sql security definer set search_path = public as $$
+  update public.visszajelzesek set valasz_olvasva = true where user_id = auth.uid() and valasz is not null and not valasz_olvasva
+$$;
+revoke execute on function public.vj_olvasva() from public, anon;
+grant execute on function public.vj_olvasva() to authenticated;

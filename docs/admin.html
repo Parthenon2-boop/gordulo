@@ -52,6 +52,7 @@ textarea{resize:vertical;line-height:1.5}
 .belepo{max-width:380px;margin:40px auto}
 .csek{display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:700}
 .csek input{width:20px;height:20px}
+.valaszt{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .ket{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 @media (max-width:600px){.ket{grid-template-columns:1fr}}
 </style>
@@ -67,10 +68,12 @@ textarea{resize:vertical;line-height:1.5}
 <input type="file" id="fajl" accept="image/jpeg,image/png,image/webp,image/gif" hidden multiple>
 <script src="lib/supabase.js"></script>
 <script src="tartalom.js?v=1"></script>
+<script src="admin-jelolesek.js?v=1"></script>
+<script src="admin-visszajelzesek.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
 const tart = $('tart');
-let user = null, ful = 'hirek', piszkos = false;
+let user = null, ful = 'hirek', piszkos = false, ertElo = null;
 
 function uzen(s, hiba) {
   const u = $('uzenet'); u.textContent = s; u.className = 'uzenet' + (hiba ? ' hiba' : ''); u.hidden = false;
@@ -110,12 +113,12 @@ function belepo() {
 
 function foOldal() {
   const f = (k, s) => `<button type="button" role="tab" data-ful="${k}" aria-selected="${ful === k}">${s}</button>`;
-  tart.innerHTML = `<div class="fulek" role="tablist">${f('hirek', '📰 Hírek')}${f('termekek', '🛍️ Termékek')}${f('kepek', '🖼️ Képtár')}</div><div id="tartalom"></div>`;
+  tart.innerHTML = `<div class="fulek" role="tablist">${f('jelolesek', '📍 Jelölések')}${f('visszajelzesek', '💬 Visszajelzések')}${f('hirek', '📰 Hírek')}${f('termekek', '🛍️ Termékek')}${f('kepek', '🖼️ Képtár')}${f('ertesites', '🔔 Értesítés')}</div><div id="tartalom"></div>`;
   tart.querySelector('.fulek').onclick = e => {
     const b = e.target.closest('[data-ful]'); if (!b || !elvet()) return;
     piszkos = false; ful = b.dataset.ful; foOldal();
   };
-  ({hirek: hirLista, termekek: termekLista, kepek: keptar})[ful]();
+  ({jelolesek: jelolesLista, visszajelzesek, hirek: hirLista, termekek: termekLista, kepek: keptar, ertesites: () => { const e = ertElo; ertElo = null; ertesites(e); }})[ful]();
 }
 const $t = () => $('tartalom');
 
@@ -182,10 +185,12 @@ async function hirSzerk(id) {
     b = data;
   }
   let sajatSlug = !!id;
+  const ertGomb = () => { const g = $('ertKuld'); if (g) g.hidden = !(id && b.megjelent && !piszkos); };
   $t().onclick = null;
   $t().innerHTML = `<div class="sor" style="margin-bottom:8px"><button class="btn" type="button" id="vissza">‹ Hírek</button>
       <h1 style="margin:0;flex:1;font-size:26px">${id ? 'Hír szerkesztése' : 'Új hír'}</h1>
       <label class="csek" style="margin:0"><input type="checkbox" id="megjelent" ${b.megjelent ? 'checked' : ''}> Megjelent (mindenki látja)</label>
+      <button class="btn" type="button" id="ertKuld" hidden>🔔 Értesítés erről</button>
       <button class="btn pri" type="button" id="ment">💾 Mentés</button></div>
     <div class="szerk"><div>
       <label class="f" for="cim">Cím</label><input type="text" id="cim" maxlength="160" value="${tEsc(b.cim)}" required>
@@ -214,8 +219,9 @@ async function hirSzerk(id) {
     $('elo').innerHTML = `<h1>${tEsc($('cim').value) || '<span class="mute">Cím</span>'}</h1>
       ${b.borito ? `<img class="borito" src="${tEsc(kepUrl(b.borito))}" alt="">` : ''}<div class="szoveg">${jelolo($('szoveg').value)}</div>`;
   };
-  const valt = () => { piszkos = true; frissit(); };
-  frissit();
+  const valt = () => { piszkos = true; frissit(); ertGomb(); };
+  frissit(); ertGomb();
+  $('ertKuld').onclick = () => { ful = 'ertesites'; ertElo = ({cim: $('cim').value.trim(), szoveg: $('kivonat').value.trim(), url: './hirek.html?p=' + $('slug').value}); foOldal(); };
   $('cim').oninput = () => { if (!sajatSlug) $('slug').value = slugbol($('cim').value); valt(); };
   $('slug').oninput = () => { sajatSlug = true; valt(); };
   $('slug').onchange = () => { $('slug').value = slugbol($('slug').value); valt(); };
@@ -265,9 +271,10 @@ async function hirSzerk(id) {
     const {data, error} = await q.select('id').single();
     $('ment').disabled = false;
     if (error) return uzen(/duplicate|unique/i.test(error.message) ? 'Ez a webcím már foglalt, adj meg másikat.' : error.message, true);
-    piszkos = false; $('slug').value = adat.slug;
+    piszkos = false; $('slug').value = adat.slug; b.megjelent = adat.megjelent; b.slug = adat.slug;
     uzen(adat.megjelent ? 'Mentve, megjelent.' : 'Mentve vázlatként.');
-    if (!id) hirSzerk(data.id);
+    if (!id) return hirSzerk(data.id);
+    ertGomb();
   };
 }
 
@@ -399,6 +406,68 @@ async function keptar() {
       error ? uzen(error.message, true) : (uzen('Törölve.'), keptar());
     }
   };
+}
+
+/* ---------- ÉRTESÍTÉS (push-körlevél, supabase/functions/korlevel) ---------- */
+async function korlevelHiv(adat) {
+  const {data, error} = await tsb.functions.invoke('korlevel', {body: adat});
+  if (error) {
+    let u = error.message;
+    try { u = (await error.context.json()).hiba || u; } catch (e) {}
+    if (/Failed to send|not found|404/i.test(u)) u = 'A korlevel szerverfüggvény még nincs telepítve.';
+    throw new Error(u);
+  }
+  return data;
+}
+async function ertesites(elo) {
+  if (ful !== 'ertesites') return;
+  $t().innerHTML = '<p class="mute">Betöltés…</p>';
+  const [hirek, naplo] = await Promise.all([
+    tsb.from('bejegyzesek').select('cim,slug,kivonat').eq('megjelent', true).order('megjelenes', {ascending: false}).limit(30),
+    tsb.from('korlevelek').select('*').order('letrehozva', {ascending: false}).limit(20)]);
+  const h = hirek.data || [];
+  $t().onclick = null;
+  $t().innerHTML = `<h1 style="margin:0 0 6px">Értesítés küldése</h1>
+    <p class="mute" style="margin:0">Push-értesítés mindenkinek, aki a térképen bekapcsolta az értesítéseket és a „Hírek és újdonságok” opciót. Feliratkozók: <b id="szam">…</b></p>
+    <div class="szerk" style="margin-top:8px"><div>
+      <label class="f" for="eCim">Cím</label><input type="text" id="eCim" maxlength="80" value="${tEsc(elo?.cim || '')}" placeholder="pl. Új játszótér-térkép!">
+      <label class="f" for="eSzoveg">Szöveg</label><textarea id="eSzoveg" rows="3" maxlength="240" placeholder="Rövid, 1–2 mondat">${tEsc(elo?.szoveg || '')}</textarea>
+      <div class="seged"><span id="eDb">0</span>/240 – a telefon kb. az első 100 karaktert mutatja</div>
+      <label class="f" for="eUrl">Koppintásra megnyílik</label>
+      <select id="eUrl" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)">
+        <option value="./">🗺️ A térkép</option><option value="./hirek.html">📰 A hírek listája</option><option value="./bolt.html">🛍️ A bolt</option>
+        ${h.map(b => `<option value="./hirek.html?p=${tEsc(b.slug)}">📰 ${tEsc(b.cim)}</option>`).join('')}</select>
+      <div class="sor" style="margin-top:18px"><button class="btn" type="button" id="eProba">📱 Próba: csak nekem</button>
+        <button class="btn pri" type="button" id="eKuld">🔔 Küldés mindenkinek</button></div>
+      <p class="seged">A próbát a saját, értesítésre feliratkozott eszközeidre küldi (akkor is, ha a hírek nincsenek bekapcsolva).</p>
+    </div>
+    <div class="elonezet"><span class="cimke">Így néz ki</span>
+      <div style="display:flex;gap:12px;margin-top:14px;padding:12px;border-radius:14px;background:var(--soft)">
+        <img src="ikon-192.png" width="40" height="40" alt="" style="border-radius:8px;flex:none">
+        <div><b id="pCim">Cím</b><div id="pSzoveg" class="mute" style="font-size:15px">Szöveg</div></div></div>
+      <h3 style="margin:24px 0 6px;font-size:17px">Korábbi körlevelek</h3>
+      ${(naplo.data || []).length ? naplo.data.map(n => `<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:14px"><b>${tEsc(n.cim)}</b> <span class="mute">· ${datum(n.letrehozva)} · ${n.kuldve} eszköz${n.sikertelen ? `, ${n.sikertelen} sikertelen` : ''}</span><div class="mute">${tEsc(n.szoveg)}</div></div>`).join('')
+        : `<p class="mute" style="font-size:14px">${naplo.error ? 'A napló táblája még nincs létrehozva (2026-12-05_korlevel.sql).' : 'Még nem küldtél körlevelet.'}</p>`}
+    </div></div>`;
+  if (elo?.url) { const o = [...$('eUrl').options].find(x => x.value === elo.url); if (o) $('eUrl').value = elo.url; }
+  const frissit = () => { $('pCim').textContent = $('eCim').value || 'Cím'; $('pSzoveg').textContent = $('eSzoveg').value || 'Szöveg'; $('eDb').textContent = $('eSzoveg').value.length; };
+  frissit(); $('eCim').oninput = $('eSzoveg').oninput = frissit;
+  let osszes = null;
+  korlevelHiv({mod: 'szam'}).then(r => { osszes = r.osszes; $('szam').textContent = osszes + ' eszköz'; }).catch(e => $('szam').textContent = e.message);
+  const kuld = async mod => {
+    const adat = {cim: $('eCim').value.trim(), szoveg: $('eSzoveg').value.trim(), url: $('eUrl').value, mod};
+    if (!adat.cim || !adat.szoveg) return uzen('Írj címet és szöveget.', true);
+    if (mod === 'mindenki' && !confirm(`Biztosan elküldöd ${osszes ?? 'az összes'} feliratkozott eszközre?\n\n${adat.cim}\n${adat.szoveg}\n\nKiküldés után nem vonható vissza.`)) return;
+    $('eProba').disabled = $('eKuld').disabled = true; uzen('Küldés…');
+    try {
+      const r = await korlevelHiv(adat);
+      uzen(r.osszes ? `Elküldve: ${r.kuldve} eszközre${r.sikertelen ? `, ${r.sikertelen} sikertelen (lejárt feliratkozás)` : ''}.` : mod === 'proba' ? 'Nincs értesítésre feliratkozott eszközöd. Kapcsold be a térkép Beállításaiban.' : 'Nincs feliratkozó.', !r.osszes);
+      if (mod === 'mindenki') ertesites();
+    } catch (e) { uzen(e.message, true); }
+    if ($('eProba')) $('eProba').disabled = $('eKuld').disabled = false;
+  };
+  $('eProba').onclick = () => kuld('proba');
+  $('eKuld').onclick = () => kuld('mindenki');
 }
 
 const hibaSzoveg = e => /relation|does not exist|schema cache/i.test(e.message)

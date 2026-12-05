@@ -4,7 +4,7 @@
 //   régebbit a hálózatról frissítjük, net nélkül a régit adjuk. Előre letölteni az OSM csempeszerver szabályai miatt nem szabad.
 // - feltöltött fotók: amit már megnéztél, eltesszük (legfeljebb FOTO_MAX darabot)
 // - az adatbázist nem itt, hanem az app.js tárolja (IndexedDB)
-const CACHE = 'gordulo-v37';
+const CACHE = 'gordulo-v39';
 const CSEMPE = 'gordulo-csempek', FOTO = 'gordulo-fotok', TERKEP = 'gordulo-terkep';   // TERKEP: a letöltött offline térképek (app.js tölti le)
 const CSEMPE_MAX = 4000, FOTO_MAX = 300, CSEMPE_FRISS = 7 * 86400e3;
 const SHELL = ['./', 'index.html', 'stilus.css', 'app.js', 'nyelv.js', 'avatar.js', 'hatar.js', 'uthalo.js', 'tomeg.js', 'bkk/halozat.json', 'manifest.webmanifest', 'ikon.svg', 'ikon-192.png', 'ikon-512.png', 'adatvedelem.html',
@@ -91,11 +91,12 @@ self.addEventListener('fetch', e => {
   }).catch(() => caches.match(e.request, {ignoreSearch: true}).then(r => r || (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });
 
-// push-értesítés (supabase/functions/ertesit): új hozzászólás vagy „Már nem így van” a saját jelölésednél
+// push-értesítés: új hozzászólás vagy „Már nem így van” a saját jelölésednél (supabase/functions/ertesit),
+// vagy az admin körlevele (supabase/functions/korlevel, url-lel)
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (x) {}
   e.waitUntil(self.registration.showNotification(d.cim || 'Gördülünk', {body: d.szoveg || '', icon: 'ikon-192.png', badge: 'ikon-192.png',
-    tag: d.jeloles ? 'j-' + d.jeloles : undefined, data: {url: d.jeloles ? './#j=' + d.jeloles : './'}}));
+    tag: d.tag || (d.jeloles ? 'j-' + d.jeloles : undefined), data: {url: d.url || (d.jeloles ? './#j=' + d.jeloles : './')}}));
 });
 // értesítésre koppintva (telefonon vagy az órán) visszahozza az oldalt; a push-értesítésnél a jelölést nyitja meg
 self.addEventListener('notificationclick', e => {

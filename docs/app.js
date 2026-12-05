@@ -284,6 +284,8 @@ function hashFrissit() {
   if (uj !== location.hash && (uj || /^#[jo]=/.test(location.hash))) history.replaceState(null, '', location.pathname + location.search + uj);
 }
 async function hashMegnyit() {
+  // #vj: a visszajelzésre adott válasz (push-értesítésből)
+  if (location.hash === '#vj') { history.replaceState(null, '', location.pathname + location.search); hashKesz = true; view = 'vissza'; vjKuldve = false; render(); return; }
   const m = /^#([jo])=([\w-]+)$/.exec(location.hash);
   if (!m) { hashKesz = true; return; }
   let it = null;
@@ -402,7 +404,7 @@ sb.auth.onAuthStateChange((ev, session) => {
   const was = user?.id;
   user = session?.user || null;
   if (ev === 'PASSWORD_RECOVERY') { recovery = true; view = 'auth'; }
-  if (was !== user?.id) setTimeout(async () => { await loadProfil(); await sorOlvas(); render(); load(); }, 0);
+  if (was !== user?.id) setTimeout(async () => { await loadProfil(); await sorOlvas(); render(); load(); vjJelzes(); }, 0);
 });
 
 function renderAuth(mode = 'be', uzenet = '') {
@@ -1419,6 +1421,22 @@ sotetMQ.addEventListener?.('change', temaAlkalmaz);
 temaAlkalmaz();
 /* ---------- visszajelzés: javaslat, hiba, bármi (a moderátor a Jelentések oldalon olvassa) ---------- */
 let vjTipus = 'javaslat', vjKuldve = false;
+// olvasatlan válasz a visszajelzésre: jelvény a menüben
+async function vjJelzes() {
+  const m = $('menuVissza');
+  if (!user) { delete m.dataset.uj; return; }
+  const {count} = await sb.from('visszajelzesek').select('id', {count: 'exact', head: true}).eq('user_id', user.id).not('valasz', 'is', null).eq('valasz_olvasva', false);
+  if (count) m.dataset.uj = count; else delete m.dataset.uj;
+}
+async function vjSajat() {
+  const hely = $('vjSajat'); if (!hely || !user) return;
+  const {data} = await sb.from('visszajelzesek').select('id,letrehozva,uzenet,valasz,valasz_ido,valasz_olvasva').eq('user_id', user.id).order('letrehozva', {ascending: false}).limit(10);
+  if (!data?.length || !$('vjSajat')) return;
+  hely.innerHTML = `<h3>${t('Korábbi üzeneteid')}</h3>` + data.map(v => `<div class="box"${v.valasz && !v.valasz_olvasva ? ' style="outline:2px solid var(--acc)"' : ''}>
+    <p class="small" style="margin:0">${new Date(v.letrehozva).toLocaleDateString(NYELV_LOC[nyelv])}</p><p style="margin:4px 0;white-space:pre-wrap">${esc(v.uzenet)}</p>
+    ${v.valasz ? `<p style="margin:8px 0 0;padding:8px 12px;border-radius:10px;background:var(--bg);white-space:pre-wrap"><b>${t('Válaszunk:')}</b> ${esc(v.valasz)}</p>` : `<p class="small" style="margin:4px 0 0">${t('Még nem válaszoltunk.')}</p>`}</div>`).join('');
+  if (data.some(v => v.valasz && !v.valasz_olvasva)) { await sb.rpc('vj_olvasva'); delete $('menuVissza').dataset.uj; }
+}
 const VJ_TIPUS = {javaslat: ['💡', 'Javaslat'], hiba: ['🐞', 'Hiba'], egyeb: ['💬', 'Egyéb']};
 function renderVissza() {
   const vissza = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a térképhez')}</button>`;
@@ -1439,7 +1457,8 @@ function renderVissza() {
     <p class="small">${t('Az üzenetet és a megadott e-mail-címet csak a visszajelzés feldolgozásához használjuk.')} <a href="adatvedelem.html?lang=${nyelv}">${t('Adatkezelési tájékoztató')}</a></p>
     <div class="row"><button type="submit" class="btn pri">${t('Küldés')}</button></div>
     <p class="msg" id="vjMsg"></p>
-  </form>`;
+  </form><div id="vjSajat"></div>`;
+  vjSajat();
   $('vjF').addEventListener('submit', async e => {
     e.preventDefault();
     if ($('vjCsapda').value) return;   // robotcsapda
@@ -1482,6 +1501,16 @@ const VAPID_PUB = 'BCoppSHejnJr-XDoi1xzERlYCisdbPxyl9EC0REmrnpe0DG-AOXFyPMLVQ_R-
 let pushUzenet = '';
 const pushTud = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const pushBe = () => { try { return localStorage.getItem('gordulo-push') === '1' && Notification.permission === 'granted'; } catch (e) { return false; } };
+const pushHirek = () => { try { return localStorage.getItem('gordulo-push-hirek') !== '0'; } catch (e) { return true; } };
+async function pushHirekKapcsol(be) {
+  pushUzenet = '';
+  try {
+    localStorage.setItem('gordulo-push-hirek', be ? '1' : '0');
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (sub) { const {error} = await sb.from('push_feliratkozasok').update({hirek: be}).eq('endpoint', sub.endpoint); if (error) throw error; }
+  } catch (e) { pushUzenet = e.message || String(e); }
+  if (view === 'beall') renderBeall();
+}
 const b64u8 = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function pushKapcsol(be) {
   pushUzenet = '';
@@ -1491,7 +1520,7 @@ async function pushKapcsol(be) {
       if (await Notification.requestPermission() !== 'granted') throw new Error(t('Az értesítések nincsenek engedélyezve ennél az oldalnál.'));
       const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u8(VAPID_PUB)});
       const j = sub.toJSON();
-      const {error} = await sb.from('push_feliratkozasok').upsert({endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, nyelv}, {onConflict: 'endpoint'});
+      const {error} = await sb.from('push_feliratkozasok').upsert({endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, nyelv, hirek: pushHirek()}, {onConflict: 'endpoint'});
       if (error) throw error;
       localStorage.setItem('gordulo-push', '1');
     } else {
@@ -1508,9 +1537,13 @@ function pushBeallitas() {
     : IOS && !matchMedia('(display-mode: standalone)').matches ? t('iPhone-on csak akkor működik, ha az oldalt a Főképernyőre teszed (Megosztás › Főképernyőhöz adás), és onnan nyitod meg.')
     : !pushTud() ? t('Ez a böngésző nem tud értesítést küldeni.') : '';
   return `<label class="row" style="align-items:flex-start;font-size:15px"><input type="checkbox" id="pushBe" ${pushBe() ? 'checked' : ''} ${pushTud() && !ANDROID_APP ? '' : 'disabled'} style="width:22px;height:22px;margin:0"> <span>${t('Szólj, ha valaki hozzászól a jelölésemhez, vagy jelzi, hogy már nem így van')}</span></label>
+  ${pushBe() ? `<label class="row" style="align-items:flex-start;font-size:15px"><input type="checkbox" id="pushHirek" ${pushHirek() ? 'checked' : ''} style="width:22px;height:22px;margin:0"> <span>${t('Hírek és újdonságok a Gördülünk csapatától (ritkán)')}</span></label>` : ''}
   ${megj ? `<p class="small">${megj}</p>` : ''}${pushUzenet ? `<p class="msg">${esc(pushUzenet)}</p>` : ''}`;
 }
-document.addEventListener('change', e => { if (e.target.id === 'pushBe') { e.target.disabled = true; pushKapcsol(e.target.checked); } });
+document.addEventListener('change', e => {
+  if (e.target.id === 'pushBe') { e.target.disabled = true; pushKapcsol(e.target.checked); }
+  if (e.target.id === 'pushHirek') { e.target.disabled = true; pushHirekKapcsol(e.target.checked); }
+});
 
 // okosóra: navigáláskor értesítés minden fordulóról; a telefonnal párosított óra ezt mutatja
 const ANDROID_APP = /GorduloApp/.test(navigator.userAgent);
