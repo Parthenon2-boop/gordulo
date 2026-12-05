@@ -167,6 +167,7 @@ main.navigal{grid-template-columns:minmax(0,1fr) 0}
 main.navigal>aside,main.navigal .oldalgomb,main.navigal .legend{display:none}
 .navsav{position:absolute;inset:10px;z-index:900;pointer-events:none;display:flex;flex-direction:column;gap:8px}
 .navsav>*{pointer-events:auto}
+.navsav[hidden]{display:none}
 .navfo{display:flex;align-items:center;gap:14px;background:#123a8c;color:#fff;border-radius:18px;padding:12px 16px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
 .navnyil{font-size:46px;line-height:1;min-width:52px;text-align:center;font-weight:800}
 .navszov{display:flex;flex-direction:column;min-width:0}

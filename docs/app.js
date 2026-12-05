@@ -1199,7 +1199,10 @@ async function navIndit() {
   setTimeout(() => map.invalidateSize(), 50);
 }
 function navLeallit() {
-  if (!nav) return;
+  if (!nav) {   // ha valami miatt már nincs navigáció, a sáv akkor is tűnjön el
+    navSav.hidden = true; document.querySelector('main').classList.remove('navigal');
+    return render();
+  }
   if (nav.watch != null) navigator.geolocation.clearWatch(nav.watch);
   try { nav.zar?.release(); } catch (e) {}
   if (nav.marker) map.removeLayer(nav.marker);
@@ -1271,9 +1274,10 @@ function navRajz(a) {
     <button type="button" data-n="stop" class="navstop">${t('Befejezés')}</button></div>`;
 }
 navSav.addEventListener('click', async e => {
-  const b = e.target.closest('button[data-n]'); if (!b || !nav) return;
+  const b = e.target.closest('button[data-n]'); if (!b) return;
   const n = b.dataset.n;
-  if (n === 'stop') navLeallit();
+  if (n === 'stop') return navLeallit();
+  if (!nav) return;
   else if (n === 'jel') { nav.jelValaszt = !nav.jelValaszt; navRajz(null); }
   else if (n === 'jelv') {
     jelBeallit(b.dataset.j); nav.jelValaszt = false;
