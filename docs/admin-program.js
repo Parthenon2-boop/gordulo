@@ -54,7 +54,7 @@ async function partnerekAdmin() {
     <p class="seged">Üzletek, intézmények igénylik a helyüket a térképen. Elfogadás után a hely „⭐ Bababarát partner” lesz, az igénylő pedig maga szerkeszti az adatlapját (leírás, nyitvatartás, kedvezmény, logó) és programokat tehet közzé. Előtte ellenőrizd az elérhetőséget (pl. hívd fel / írj neki).</p>
     <h3 style="margin:18px 0 6px">⏳ Új igények (${fuggo.length})</h3>
     ${fuggo.length ? `<table class="tabla"><thead><tr><th>Hely</th><th>Igénylő</th><th>Üzenet</th><th></th></tr></thead><tbody>
-      ${fuggo.map(x => `<tr data-sor="pi-${x.id}"><td><b>${tEsc(x.jelolesek?.nev || '?')}</b><div class="seged"><a href="./#j=${x.jeloles}" target="_blank">Megnyit a térképen</a></div></td>
+      ${fuggo.map(x => `<tr data-sor="pi-${x.id}"><td><b>${tEsc(x.jelolesek?.nev || x.osm_nev || '?')}</b><div class="seged"><a href="./${x.jeloles ? '#j=' + x.jeloles : '#o=' + tEsc(x.osm || '')}" target="_blank">Megnyit a térképen</a>${x.jeloles ? '' : ' · <span class="cimke">OSM-hely, elfogadáskor felkerül a jelölések közé</span>'}</div></td>
         <td><b>${tEsc(x.cegnev)}</b><div class="seged">${tEsc(x.profiles?.nev || '')} · ${tEsc(x.kapcsolat)} · ${datum(x.letrehozva)}</div></td><td class="seged" style="max-width:320px">${tEsc(x.uzenet || '')}</td>
         <td class="gombok"><button class="btn kicsi pri" type="button" data-pielf="${x.id}">✅ Elfogad</button> <button class="btn kicsi" type="button" data-pielut="${x.id}">Elutasít</button></td></tr>`).join('')}</tbody></table>` : '<p class="mute">Nincs új igény.</p>'}
     <h3 style="margin:22px 0 6px">⭐ Partnerhelyek (${(hely.data || []).length})</h3>
@@ -62,7 +62,7 @@ async function partnerekAdmin() {
       ${hely.data.map(h => `<tr><td><b>${tEsc(h.nev)}</b><div class="seged">${tEsc((h.partner_info?.leiras || '').slice(0, 120))}</div></td>
         <td>${kezelok(h.id).map(k => `<span class="cimke" data-sor="pk-${h.id}-${k.user_id}">${tEsc(k.profiles?.nev || '?')} <button type="button" data-pkki="${h.id}|${k.user_id}" title="Kezelő eltávolítása" style="border:0;background:none;cursor:pointer;color:var(--r)">✕</button></span>`).join(' ') || '<span class="mute">nincs (csak admin szerkeszti)</span>'}</td>
         <td class="gombok"><a class="btn kicsi" href="./#j=${h.id}" target="_blank">Megnyit</a></td></tr>`).join('')}</tbody></table>` : '<p class="mute">Még nincs partnerhely.</p>'}
-    ${tobbi.length ? `<details style="margin-top:16px"><summary class="mute">Korábbi igények (${tobbi.length})</summary><ul>${tobbi.map(x => `<li>${tEsc(x.jelolesek?.nev || '?')} – ${tEsc(x.cegnev)} (${x.allapot === 'elfogadva' ? 'elfogadva' : 'elutasítva'}, ${datum(x.letrehozva)})</li>`).join('')}</ul></details>` : ''}`;
+    ${tobbi.length ? `<details style="margin-top:16px"><summary class="mute">Korábbi igények (${tobbi.length})</summary><ul>${tobbi.map(x => `<li>${tEsc(x.jelolesek?.nev || x.osm_nev || '?')} – ${tEsc(x.cegnev)} (${x.allapot === 'elfogadva' ? 'elfogadva' : 'elutasítva'}, ${datum(x.letrehozva)})</li>`).join('')}</ul></details>` : ''}`;
   $t().onclick = async ev => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.pielf) {

@@ -1,6 +1,6 @@
 name: OSM-helyek frissítése
 
-# Hetente frissíti a docs/osm/helyek.json fájlt (játszóterek, pelenkázók, szoptatóhelyek, liftek az OpenStreetMapből)
+# Hetente frissíti a docs/osm/helyek.json fájlt (játszóterek, pelenkázók, szoptatóhelyek, liftek, kávézók, éttermek az OpenStreetMapből)
 on:
   schedule:
     - cron: '17 3 * * 1'     # hétfőnként 03:17 UTC
@@ -18,12 +18,14 @@ jobs:
         with:
           python-version: '3.12'
       - name: Letöltés
-        run: python tools/osm_helyek.py
+        run: |
+          python tools/osm_helyek.py
+          python tools/osm_vendeglatas.py
       - name: Feltöltés, ha változott
         run: |
-          if git diff --quiet -- docs/osm/helyek.json; then echo "Nincs változás."; exit 0; fi
+          if git diff --quiet -- docs/osm/; then echo "Nincs változás."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/osm/helyek.json
+          git add docs/osm/helyek.json docs/osm/vendeglatas.json
           git commit -m "OSM-helyek frissítése ($(date +%F))"
           git push

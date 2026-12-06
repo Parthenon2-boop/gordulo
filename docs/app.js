@@ -294,21 +294,39 @@ fetch('osm/helyek.json').then(r => r.ok ? r.json() : null).then(j => {
   if (!j) return;
   osmAdat = j.h.map(h => ({id: 'osm:' + h[4], osm: h[4], tipus: OSM_TIP[h[0]], geom: {type: 'Point', coordinates: [h[2], h[1]]},
     nev: h[3] || '', cimkek: h[5], ny: h[6] || '', min_lat: h[1], max_lat: h[1], min_lng: h[2], max_lng: h[2], allapot: 'g', ertekeles_db: 0, hozzaszolas_db: 0}));
-  osmNyitva = osmAdat.filter(o => o.ny);
+  osmNyitva = osmAdat.concat(osmVend || []).filter(o => o.ny);
   nyitvaCache.clear();
   osmFrissit(true);
 }).catch(() => {});
+/* kávézók, éttermek, cukrászdák (docs/osm/vendeglatas.json, hetente frissül): nagy, ezért csak utcaszintű
+   nagyításnál töltjük be, és csak ott mutatjuk (a „Családbarát” szűrő alatt) */
+const VEND_FAJTA = {k: 'Kávézó', e: 'Étterem', c: 'Cukrászda'};
+let osmVend = null, osmVendTolt = null;
+function osmVendBetolt() {
+  if (!osmVendTolt) osmVendTolt = fetch('osm/vendeglatas.json').then(r => r.ok ? r.json() : null).then(j => {
+    osmVend = (j?.h || []).map(h => ({id: 'osm:' + h[4], osm: h[4], tipus: 'csaladbarat', vf: h[0], geom: {type: 'Point', coordinates: [h[2], h[1]]},
+      nev: h[3] || '', cimkek: h[5], ny: h[6] || '', min_lat: h[1], max_lat: h[1], min_lng: h[2], max_lng: h[2], allapot: 'g', ertekeles_db: 0, hozzaszolas_db: 0}));
+    if (osmNyitva) osmNyitva = osmNyitva.concat(osmVend.filter(o => o.ny));
+    osmFrissit(true);
+  }).catch(() => { osmVendTolt = null; });
+  return osmVendTolt;
+}
 function osmFrissit(rajzol) {
   if (!osmAdat) return;
   const b = map.getBounds().pad(0.2), lathato = map.getZoom() >= 13, kell = new Set();
+  if (map.getZoom() >= 15 && !osmVend) osmVendBetolt();
   if (lathato) {
     const sajat = [...items.values()].filter(it => !it.osm && HELYEK[it.tipus]);
-    for (const o of osmAdat) {
-      if (kell.size >= 400) break;
-      if (!b.contains([o.min_lat, o.min_lng])) continue;
-      if (sajat.some(it => it.tipus === o.tipus && tavM(ll(it.geom.coordinates), [o.min_lat, o.min_lng]) < 30)) continue;
-      kell.add(o.id);
-      if (!items.has(o.id)) { items.set(o.id, o); if (rajzol) drawItem(o); }
+    const forras = [[osmAdat, 400]].concat(map.getZoom() >= 15 && osmVend ? [[osmVend, 300]] : []);
+    for (const [lista, max] of forras) {
+      let db = 0;
+      for (const o of lista) {
+        if (db >= max) break;
+        if (!b.contains([o.min_lat, o.min_lng])) continue;
+        if (sajat.some(it => it.tipus === o.tipus && tavM(ll(it.geom.coordinates), [o.min_lat, o.min_lng]) < 30)) continue;
+        kell.add(o.id); db++;
+        if (!items.has(o.id)) { items.set(o.id, o); if (rajzol) drawItem(o); }
+      }
     }
   }
   items.forEach((v, k) => { if (v.osm && !kell.has(k) && k !== sel) { items.delete(k); const l = layers.get(k); if (l) featLayer.removeLayer(l); layers.delete(k); } });
@@ -407,7 +425,9 @@ async function hashMegnyit() {
     if (!it) { try { it = await tar.get('jelolesek', m[2]); if (it) items.set(it.id, it); } catch (e) {} }
   } else {
     for (let i = 0; i < 40 && !osmAdat; i++) await new Promise(ok => setTimeout(ok, 150));
-    const o = osmAdat?.find(x => x.osm === m[2]); if (o) { items.set(o.id, o); it = o; }
+    let o = osmAdat?.find(x => x.osm === m[2]);
+    if (!o) { await osmVendBetolt(); o = osmVend?.find(x => x.osm === m[2]); }
+    if (o) { items.set(o.id, o); it = o; }
   }
   hashKesz = true;
   if (!it) { hashFrissit(); return; }
@@ -833,14 +853,15 @@ async function renderDetail() {
   // az OpenStreetMapből jövő, még nem értékelt hely
   if (it.osm) {
     panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a listához')}</button>
-    <div><span class="pill osm">${t('OpenStreetMap-adat')}</span><span class="kind">${t(TIPUS[it.tipus])}</span></div>
+    <div><span class="pill osm">${t('OpenStreetMap-adat')}</span><span class="kind">${t(it.vf ? VEND_FAJTA[it.vf] : TIPUS[it.tipus])}</span></div>
     <h2>${esc(osmNev(it))}</h2>
     <div class="row" style="margin:4px 0 10px"><button type="button" class="btn pri" data-act="utnyit">🧭 ${t('Vezess oda')}</button><button type="button" class="btn" data-act="megoszt">🔗 ${t('Megosztás')}</button></div>
     ${it.cimkek.length ? `<div class="chips">${it.cimkek.map(c => `<span class="chip">${esc(t(c))}</span>`).join('')}</div>` : ''}
     ${nyitvaHtml(it)}
     ${liftDoboz(it)}
-    <p class="box">${t('Ezt a helyet az OpenStreetMap önkéntesei rögzítették, a Gördülünkön még senki nem értékelte. Ha jártál itt, értékeld, hogy a többi szülő is tudja, milyen!')}</p>
+    <p class="box">${it.vf ? t('Ezt a helyet az OpenStreetMap önkéntesei rögzítették. A Gördülünkön még senki nem értékelte, mennyire családbarát: befér-e a babakocsi, van-e pelenkázó, etetőszék. Ha jártál itt, értékeld!') : t('Ezt a helyet az OpenStreetMap önkéntesei rögzítették, a Gördülünkön még senki nem értékelte. Ha jártál itt, értékeld, hogy a többi szülő is tudja, milyen!')}</p>
     <div class="row"><button type="button" class="btn pri" data-act="osmErt">⭐ ${t('Értékelem')}</button></div>
+    ${partnerSor(it)}
     <p class="small" style="margin-top:16px"><a href="${esc(osmLink(it))}" target="_blank" rel="noopener">${t('Megnézem az OpenStreetMapen')}</a> · ${t('Adatok:')} © ${t('OpenStreetMap-közreműködők')}</p>`;
     return;
   }
@@ -3394,8 +3415,8 @@ function partnerMegnez(it) {
   partnerNezve.add(it.id); sb.rpc('partner_nezve', {p_jeloles: it.id}).then(() => {}, () => {});
 }
 function partnerSor(it) {
-  if (it.osm || it.helyi || !user) return '';
-  if (partnerSajat.has(it.id)) return `<div class="row"><button type="button" class="btn" data-act="pSzerk">⭐ ${t('Partner-adatlap szerkesztése')}</button><button type="button" class="btn" data-act="pProgram">📅 ${t('Program hozzáadása')}</button></div>`;
+  if (it.helyi) return '';
+  if (user && partnerSajat.has(it.id)) return `<div class="row"><button type="button" class="btn" data-act="pSzerk">⭐ ${t('Partner-adatlap szerkesztése')}</button><button type="button" class="btn" data-act="pProgram">📅 ${t('Program hozzáadása')}</button></div>`;
   if (!it.partner && ['csaladbarat', 'pelenkazo', 'szoptato', 'jatszoter'].includes(it.tipus)) return `<p class="small partnerhivo">🏪 ${t('Ez a te üzleted, intézményed?')} <button type="button" class="link" data-act="pIgeny" style="padding:0;min-height:0">${t('Legyél Bababarát partner!')}</button></p>`;
   return '';
 }
@@ -3595,13 +3616,19 @@ panel.addEventListener('click', async e => {
   }
   else if (act === 'pgMent') progMent(b);
   // partner
-  else if (act === 'pIgeny') { view = 'partnerIgeny'; render(); panel.scrollTop = 0; }
+  else if (act === 'pIgeny') {
+    if (!user) { view = 'auth'; render(); renderAuth('be', t('A partner-igényléshez lépj be. Ha még nincs fiókod, regisztrálj, csak egy perc.')); return; }
+    view = 'partnerIgeny'; render(); panel.scrollTop = 0;
+  }
   else if (act === 'pVissza') { pSzerk = null; view = 'detail'; render(); }
   else if (act === 'pIgenyKuld') {
     const ceg = $('piCeg').value.trim(), kap = $('piKap').value.trim();
     if (ceg.length < 2 || kap.length < 5) { $('piMsg').textContent = t('Add meg a nevet és az elérhetőséget.'); return; }
     b.disabled = true;
-    const {error} = await sb.from('partner_igenyek').insert({jeloles: sel, cegnev: ceg, kapcsolat: kap, uzenet: $('piUz').value.trim() || null});
+    const pit = items.get(sel), alap = {cegnev: ceg, kapcsolat: kap, uzenet: $('piUz').value.trim() || null};
+    const {error} = await sb.from('partner_igenyek').insert(pit?.osm
+      ? {...alap, osm: pit.osm, osm_nev: (pit.nev || '').slice(0, 120) || null, osm_tipus: pit.tipus, lat: pit.min_lat, lng: pit.min_lng}
+      : {...alap, jeloles: sel});
     b.disabled = false;
     if (error) { $('piMsg').textContent = /duplicate|unique/i.test(error.message) ? t('Ezt a helyet már igényelted, hamarosan jelentkezünk.') : hibaSzoveg(error); return; }
     felugro('⭐ ' + t('Köszönjük! Hamarosan jelentkezünk.'), 5000); view = 'detail'; render();
