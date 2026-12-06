@@ -1848,7 +1848,7 @@ function renderBeall() {
   <h3>🧭 ${t('Útvonaltervezés net nélkül')}</h3>
   <label class="row small" style="align-items:flex-start"><input type="checkbox" id="uhBe" ${uhBe() ? 'checked' : ''} style="width:22px;height:22px;margin:0"> <span>${t('A térképen megnézett környékek úthálózatának mentése, hogy net nélkül is tudjak útvonalat tervezni')}</span></label>
   <p class="small">${t('Elmentett környékek (kb. 2×2 km): {0}.', Object.keys(uhMeta).length)}${uhSor.length ? ' ' + t('Letöltés folyamatban: még {0}.', uhSor.length) : ''} ${t('Egy környék letöltése kb. 0,5–3 MB adatforgalom.')}</p>
-  <div class="row"><button type="button" class="btn" data-act="uhKornyek" ${uhBe() ? '' : 'disabled'}>⬇️ ${t('A térkép közepe körüli kb. 6×7 km letöltése most')}</button>
+  <div class="row"><button type="button" class="btn hosszu" data-act="uhKornyek" ${uhBe() ? '' : 'disabled'}>⬇️ ${t('A térkép közepe körüli kb. 6×7 km letöltése most')}</button>
   ${Object.keys(uhMeta).length ? `<button type="button" class="btn" data-act="uhTorol">${t('Elmentett úthálózat törlése')}</button>` : ''}</div>
   <h3>💡 ${t('Bemutató')}</h3>
   <p><button type="button" class="btn" data-act="bemutato">${t('A rövid bemutató újra')}</button></p>
