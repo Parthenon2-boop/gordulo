@@ -128,7 +128,7 @@ async function jelolesSzerk(id) {
   $t().innerHTML = '<p class="mute">Betöltés…</p>';
   const [{data: j, error}, {data: hsz}, jelentesek] = await Promise.all([
     tsb.from('jelolesek_osszes').select('*').eq('id', id).single(),
-    tsb.from('hozzaszolasok').select('id,szoveg,rejtett,letrehozva,profiles(nev)').eq('jeloles', id).order('letrehozva'),
+    tsb.from('hozzaszolasok').select('id,szoveg,rejtett,letrehozva,profiles!hozzaszolasok_szerzo_fkey(nev)').eq('jeloles', id).order('letrehozva'),
     nyitottJelentesek()]);
   if (error) { uzen(error.message, true); return jelolesLista(); }
   const sajatJel = jelentesek.filter(r => r.jel === id);

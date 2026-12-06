@@ -939,6 +939,7 @@ const FORD = {
 'Partnereknek': ['For partners', 'Für Partner', 'Partenaires', '合作伙伴'],
 'Adatlap és akciók szerkesztése': ['Edit profile and deals', 'Profil und Aktionen bearbeiten', 'Modifier la fiche et les offres', '编辑资料和优惠'],
 'Akciók': ['Deals', 'Aktionen', 'Offres', '优惠'],
+'Még nincs hozzászólás.': ['No comments yet.', 'Noch keine Kommentare.', 'Pas encore de commentaires.', '还没有评论。'],
 'Lejár:': ['Ends:', 'Endet:', 'Fin :', '截止：'],
 'Visszavonásig': ['Until further notice', 'Bis auf Weiteres', 'Jusqu’à nouvel ordre', '长期有效'],
 'Részletek': ['Details', 'Details', 'Détails', '详情'],

@@ -915,7 +915,7 @@ async function renderDetail() {
     ${mod && !sajat ? `<button type="button" class="btn" data-act="hide">${it.rejtett ? t('Megjelenítés') : t('Elrejtés')}</button>` : ''}
   </div><div id="repBox"></div>`;
   const [coms, mine] = await Promise.all([
-    sb.from('hozzaszolasok').select('id,szoveg,letrehozva,szerzo,rejtett,foto_ut,profiles(nev,avatar),hasznos(count)').eq('jeloles', it.id).order('letrehozva'),
+    sb.from('hozzaszolasok').select('id,szoveg,letrehozva,szerzo,rejtett,foto_ut,profiles!hozzaszolasok_szerzo_fkey(nev,avatar),hasznos(count)').eq('jeloles', it.id).order('letrehozva'),
     user ? Promise.all([
       sb.from('ertekelesek').select('csillag').eq('jeloles', it.id).eq('szerzo', user.id).maybeSingle(),
       sb.from('megerositesek').select('igy_van').eq('jeloles', it.id).eq('szerzo', user.id).maybeSingle()
@@ -934,7 +934,7 @@ async function renderDetail() {
   const varo = sajatSor().filter(s => s.tip === 'hsz' && s.jeloles === it.id);
   // „Ez segített”: amiket én jelöltem
   let enHasznos = new Set();
-  if (user && comL.length && !comNincs) {
+  if (user && comL?.length && !comNincs) {
     const {data: h} = await sb.from('hasznos').select('hozzaszolas').eq('szerzo', user.id).in('hozzaszolas', comL.map(c => c.id));
     if (seq !== detSeq || view !== 'detail') return;
     enHasznos = new Set((h || []).map(x => x.hozzaszolas));
@@ -948,7 +948,7 @@ async function renderDetail() {
       ${user && c.szerzo !== user.id ? `<button type="button" class="link" data-act="comRep" data-id="${esc(c.id)}" style="padding:4px 0;min-height:32px;margin-left:12px">${t('Jelentés')}</button>` : ''}</div>`).join('')
       + varo.map(s => `<div class="com var">${avatarSvg(profil?.avatar, 28)}<b>${esc(profil?.nev || t('Névtelen'))}</b><span>⏳ ${t('feltöltésre vár')}</span><p>${esc(s.szoveg)}</p></div>`).join('')
       + (comNincs ? `<p class="small">${t('A hozzászólások net nélkül nem tölthetők be.')}</p>` : '')
-    : comNincs ? `<p class="small">${t('A hozzászólások net nélkül nem tölthetők be.')}</p>` : `<p class="small">${t('Még nincs hozzászólás. Írd meg elsőként, milyen itt babakocsival.')}</p>`;
+    : comNincs ? `<p class="small">${t('A hozzászólások net nélkül nem tölthetők be.')}</p>` : `<p class="small">${(partnerFiok ? t('Még nincs hozzászólás.') : t('Még nincs hozzászólás. Írd meg elsőként, milyen itt babakocsival.'))}</p>`;
   const cf = $('cfoto');
   if (cf) cf.onchange = async () => {
     const f = cf.files[0]; if (!f) return;
