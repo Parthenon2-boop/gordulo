@@ -11,14 +11,14 @@
         <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.parthenon2boop.gordulo"
             android:targetClass="io.github.parthenon2boop.gordulo.MainActivity" android:data="https://gordulunk.hu/?m=kozel&amp;t=pelenkazo" />
     </shortcut>
-    <shortcut android:shortcutId="jatszoter" android:enabled="true" android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/gy_jatszoter" android:shortcutLongLabel="@string/gy_jatszoter_hosszu">
+    <shortcut android:shortcutId="ajanlo" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/gy_ajanlo" android:shortcutLongLabel="@string/gy_ajanlo_hosszu">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.parthenon2boop.gordulo"
-            android:targetClass="io.github.parthenon2boop.gordulo.MainActivity" android:data="https://gordulunk.hu/?m=kozel&amp;t=jatszoter" />
+            android:targetClass="io.github.parthenon2boop.gordulo.MainActivity" android:data="https://gordulunk.hu/?m=ajanlo" />
     </shortcut>
-    <shortcut android:shortcutId="uj" android:enabled="true" android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/gy_uj" android:shortcutLongLabel="@string/gy_uj">
+    <shortcut android:shortcutId="haza" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/gy_haza" android:shortcutLongLabel="@string/gy_haza_hosszu">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.parthenon2boop.gordulo"
-            android:targetClass="io.github.parthenon2boop.gordulo.MainActivity" android:data="https://gordulunk.hu/?m=uj" />
+            android:targetClass="io.github.parthenon2boop.gordulo.MainActivity" android:data="https://gordulunk.hu/?m=haza" />
     </shortcut>
 </shortcuts>

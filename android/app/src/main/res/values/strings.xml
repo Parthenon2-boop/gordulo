@@ -4,7 +4,8 @@
     <string name="gy_akadaly_hosszu">Akadály jelzése</string>
     <string name="gy_pelenkazo">Pelenkázó</string>
     <string name="gy_pelenkazo_hosszu">Pelenkázó a közelben</string>
-    <string name="gy_jatszoter">Játszótér</string>
-    <string name="gy_jatszoter_hosszu">Játszótér a közelben</string>
-    <string name="gy_uj">Új jelölés</string>
+    <string name="gy_ajanlo">Hova ma?</string>
+    <string name="gy_ajanlo_hosszu">Hova menjünk ma?</string>
+    <string name="gy_haza">Haza</string>
+    <string name="gy_haza_hosszu">Útvonal haza</string>
 </resources>

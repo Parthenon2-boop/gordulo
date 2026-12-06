@@ -210,7 +210,7 @@ function drawItem(it) {
   } else {
     lay = L.polyline(it.geom.coordinates.map(ll), {color: COL[it.allapot], weight: on ? 11 : 7, opacity: elavult(it) && !on ? .35 : .9, dashArray: elavult(it) ? '10 10' : null, lineCap: 'round', lineJoin: 'round'});
   }
-  lay.on('click', e => { if (view === 'new') { onMapClick(e); return; } if (view === 'gyors') { map.fire('click', {latlng: e.latlng}); L.DomEvent.stop(e); return; } L.DomEvent.stop(e); open(it.id); });
+  lay.on('click', e => { if (view === 'new') { onMapClick(e); return; } if (view === 'gyors' || (view === 'setaUj' && !setaUj?.fix) || (view === 'cimek' && cimUj?.terkep)) { map.fire('click', {latlng: e.latlng}); L.DomEvent.stop(e); return; } L.DomEvent.stop(e); open(it.id); });
   lay.addTo(featLayer);
   if (on && lay.bringToFront) lay.bringToFront();
   layers.set(it.id, lay);
@@ -386,14 +386,15 @@ let hashKesz = false;      // induláskor előbb a linket nyitjuk meg, csak utá
 function hashFrissit() {
   if (!hashKesz) return;
   const it = view === 'detail' && sel ? items.get(sel) : null;
-  const uj = it && !it.helyi ? (it.osm ? '#o=' + it.osm : '#j=' + it.id) : '';
-  if (uj !== location.hash && (uj || /^#[jo]=/.test(location.hash))) history.replaceState(null, '', location.pathname + location.search + uj);
+  const uj = it && !it.helyi ? (it.osm ? '#o=' + it.osm : '#j=' + it.id) : view === 'seta' && setaSel ? '#s=' + setaSel : '';
+  if (uj !== location.hash && (uj || /^#[jos]=/.test(location.hash))) history.replaceState(null, '', location.pathname + location.search + uj);
 }
 async function hashMegnyit() {
   // #vj: a visszajelzésre adott válasz (push-értesítésből)
   if (location.hash === '#vj') { history.replaceState(null, '', location.pathname + location.search); hashKesz = true; view = 'vissza'; vjKuldve = false; render(); return; }
-  const m = /^#([jo])=([\w-]+)$/.exec(location.hash);
+  const m = /^#([jos])=([\w-]+)$/.exec(location.hash);
   if (!m) { hashKesz = true; return; }
+  if (m[1] === 's') { hashKesz = true; if (!(await setaNyit(m[2]))) hashFrissit(); return; }
   let it = null;
   if (m[1] === 'j') {
     it = items.get(m[2]) || await refreshItem(m[2]);
@@ -780,6 +781,7 @@ function renderTelefon() {
 }
 
 function renderList() {
+  if (kerdoivek === null || Date.now() - kerdoivIdo > 600e3) kerdoivBetolt().then(() => { const h = $('kerdoivHely'); if (h) h.innerHTML = kerdoivKartya(); }).catch(() => {});
   if (kihivas === null || Date.now() - kihivasIdo > 600e3) kihivasBetolt().then(k => { const h = $('kihivasHely'); if (h) h.innerHTML = kihivasHtml(k); }).catch(() => {});
   const b = map.getBounds();
   const bent = it => latszik(it) && b.intersects(L.latLngBounds([it.min_lat, it.min_lng], [it.max_lat, it.max_lng]));
@@ -790,7 +792,9 @@ function renderList() {
   panel.innerHTML = `<button type="button" class="lapfej" data-act="nagyit" aria-expanded="${nagyLista}">${nagyLista ? '▾ ' + t('Kicsinyítés') : `<span class="lfcim">${t('Jelölések')} (${vis.length + osmVis.length})</span>${idoKicsi}<span class="lfnyil">▴</span>`}</button>
   <h2>${t('Merre gördüljünk?')}</h2>
   <div id="idoHely">${idoHtml()}</div>
+  <button type="button" class="ajgomb" data-act="ajanlo">✨ ${t('Hova menjünk ma?')}<small>${t('3 ötlet a közelben az idő és a nyitvatartás szerint')}</small></button>
   <div id="kihivasHely">${kihivasHtml(kihivas)}</div>
+  <div id="kerdoivHely">${kerdoivKartya()}</div>
   <p class="sub bevezeto">${t('Babakocsis szülők térképe: itt jelöljük egymásnak, hol lehet kényelmesen tolni a babakocsit, hol akad el, és hol van jó játszótér vagy pelenkázó.')} ${user ? t('Koppints egy színes vonalra vagy tűre a térképen, vagy jelölj be újat.') : t('Koppints egy színes vonalra vagy tűre a térképen. Jelölni belépés után tudsz.')}</p>
   ${appban ? '' : `<button type="button" class="telefonra" data-act="telefon">📱 ${t('Telepítsd a telefonodra')}</button>`}
   <div class="filters">${['g', 'y', 'r'].map(s => `<button type="button" class="fb st-${s}" data-act="flt" data-s="${s}" aria-pressed="${flt[s]}">${t(ST[s])} (${cnt(s)})</button>`).join('')}${Object.entries(HELYEK).map(([k, h]) => `<button type="button" class="fb jt" data-act="flt" data-s="${k}" aria-pressed="${flt[k]}">${t(h.tobb)} (${cnt(k)})</button>`).join('')}</div>
@@ -910,7 +914,8 @@ async function renderDetail() {
   const cf = $('cfoto');
   if (cf) cf.onchange = async () => {
     const f = cf.files[0]; if (!f) return;
-    try { const k = await kepKicsinyit(f); comFoto = k.blob; $('cprev').innerHTML = `<div class="cprev"><img src="${k.prev}" alt="${t('Előnézet')}"><button type="button" class="link" data-act="cfotoTorol">${t('Fotó eltávolítása')}</button></div>`; }
+    $('cprev').innerHTML = `<p class="small">${t('Fotó feldolgozása…')}</p>`;
+    try { const k = await kepKicsinyit(f); comFoto = k.blob; $('cprev').innerHTML = `<div class="cprev"><img src="${k.prev}" alt="${t('Előnézet')}"><button type="button" class="link" data-act="cfotoTorol">${t('Fotó eltávolítása')}</button></div>${arcUzenet(k.arcok) ? `<p class="small">${arcUzenet(k.arcok)}</p>` : ''}`; }
     catch (e) { $('cMsg').textContent = t('Ezt a képet nem tudom megnyitni. Próbálj JPG-t vagy PNG-t.'); }
   };
   comFoto = null;
@@ -932,12 +937,13 @@ let comFoto = null;
 function kepKicsinyit(f, max = 1280) {
   return new Promise((ok, hiba) => {
     const url = URL.createObjectURL(f), im = new Image();
-    im.onload = () => {
+    im.onload = async () => {
       const sc = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement('canvas');
       cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
       cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
       URL.revokeObjectURL(url);
-      cv.toBlob(b => b ? ok({blob: b, prev: cv.toDataURL('image/jpeg', .6)}) : hiba(new Error('kép')), 'image/jpeg', .82);
+      const arcok = await arcElmos(cv);
+      cv.toBlob(b => b ? ok({blob: b, prev: cv.toDataURL('image/jpeg', .6), arcok}) : hiba(new Error('kép')), 'image/jpeg', .82);
     };
     im.onerror = () => { URL.revokeObjectURL(url); hiba(new Error('kép')); };
     im.src = url;
@@ -1007,7 +1013,7 @@ function utPont(it) {
   return [c[1], c[0]];
 }
 function startUt(it) {
-  ut = {celId: it.id, cel: utPont(it), celNev: it.nev, mod: 'baba',
+  ut = {celId: it.id, cel: utPont(it), celNev: it.osm ? osmNev(it) : it.nev, mod: 'baba',
     start: ut?.start || null, startNev: ut?.startNev || '', valaszt: false, keres: false, hiba: '', ered: null};
   view = 'ut'; render(); panel.scrollTop = 0;
   if (ut.start) utTervez();
@@ -1032,7 +1038,8 @@ function kerulendo(a, b) {
   const s = [Math.min(a[0], b[0]) - .02, Math.min(a[1], b[1]) - .03, Math.max(a[0], b[0]) + .02, Math.max(a[1], b[1]) + .03];
   const out = [];
   for (const it of items.values()) {
-    if (it.allapot !== 'r' || (HELYEK[it.tipus] && it.tipus !== 'akadaly') || it.rejtett || lejart(it)) continue;
+    const szuk = kocsi === 'iker' && it.allapot === 'y' && !HELYEK[it.tipus] && it.cimkek?.some(c => KESKENY.includes(c));
+    if ((it.allapot !== 'r' && !szuk) || (HELYEK[it.tipus] && it.tipus !== 'akadaly') || it.rejtett || lejart(it)) continue;
     const pts = it.tipus === 'szakasz' ? it.geom.coordinates.map(ll) : [ll(it.geom.coordinates)];
     const k = Math.max(1, Math.ceil(pts.length / 6));
     pts.forEach((p, i) => { if ((i % k === 0 || i === pts.length - 1) && p[0] > s[0] && p[0] < s[2] && p[1] > s[1] && p[1] < s[3]) out.push({lat: p[0], lon: p[1]}); });
@@ -1042,7 +1049,9 @@ function kerulendo(a, b) {
 }
 function vhKeres(mod, a, b, kerul, kerekes = true) {
   const c = {
-    baba: ['pedestrian', {pedestrian: Object.assign(kerekes ? {type: 'wheelchair'} : {}, {step_penalty: 1200, use_hills: 0.05, max_hiking_difficulty: 1, walking_speed: 4, alley_factor: 3, driveway_factor: 5, use_ferry: 0.3})}],
+    baba: ['pedestrian', {pedestrian: kocsi === 'terep'
+      ? {step_penalty: 900, use_hills: 0.4, max_hiking_difficulty: 2, use_tracks: 0.7, walking_speed: 4.5, alley_factor: 2, use_ferry: 0.3}
+      : Object.assign(kerekes ? {type: 'wheelchair'} : {}, {step_penalty: 1200, use_hills: 0.05, max_hiking_difficulty: 1, walking_speed: 4, alley_factor: 3, driveway_factor: 5, use_ferry: 0.3}, kocsi === 'iker' ? {alley_factor: 5, use_living_streets: 0.2} : {})}],
     gyalog: ['pedestrian', {pedestrian: {max_hiking_difficulty: 2}}],
     bicikli: ['bicycle', {bicycle: {bicycle_type: 'Hybrid', use_roads: 0.3}}],
     auto: ['auto', {}]
@@ -1470,12 +1479,16 @@ function renderUt() {
       : `<div class="utossz"><div><big>${idoSzoveg(e.perc)}</big><span>${tavSzoveg(e.km)} · ${esc(t(u.startNev))} → ${esc(u.celNev)}</span></div><button type="button" class="btn pri nagygomb" data-act="navIndit">▶ ${t('Indítás')}</button></div>`)
     + utValtoHtml(u, e) + (bkkN ? tomegHtml(u) : '')
     : `<h2>${t('Odavezetés')}</h2><p class="sub">${t('Cél:')} <b>${esc(u.celNev)}</b></p>`}
-  <p class="small" style="margin-top:6px">👶 ${t('Babakocsis útvonal: nincs rajta lépcső, nem túl meredek, jó a burkolat, és kikerülöm, amit mások „Nem járható”-nak jelöltek.')}</p>
+  ${u.mod === 'baba' ? `<p class="small" style="margin-top:6px">${KOCSI[kocsi][0]} <b>${t(KOCSI[kocsi][1])}:</b> ${t(KOCSI[kocsi][2])} ${t('Kikerülöm, amit mások „Nem járható”-nak jelöltek.')} <button type="button" class="link" data-act="utKocsiNyit" style="padding:0;min-height:0">${t('Másik babakocsi')}</button></p>
+  ${u.kocsiNyit ? kocsiValaszto('utKocsi') : ''}` : ''}
+  ${e && !bkkN && !e.offline ? `<div class="row" style="margin-top:4px"><button type="button" class="btn" data-act="utSetaba">💾 ${t('Mentés sétaként')}</button></div>` : ''}
   <h3>${t('Honnan indulsz?')}</h3>
   <form class="utcim" id="utCimForm" role="search"><label class="sr" for="utCim">${t('Indulási cím')}</label>
     <input id="utCim" type="search" placeholder="${t('Írd be a címet, pl. Váci utca 10, Budapest')}" value="${esc(u.cimSzoveg || '')}" autocomplete="off" enterkeyhint="search">
     <ul id="utTal" class="talalatok" role="listbox" hidden></ul></form>
-  <div class="row" style="margin-top:8px"><button type="button" class="btn${u.start && u.startNev === 'a helyedről' ? ' pri' : ''}" data-act="utHol">📍 ${t('Ahol most vagyok')}</button></div>
+  <div class="row" style="margin-top:8px"><button type="button" class="btn${u.start && u.startNev === 'a helyedről' ? ' pri' : ''}" data-act="utHol">📍 ${t('Ahol most vagyok')}</button>
+  ${cimek.map((c, i) => 'cim:' + i === u.celId ? '' : `<button type="button" class="btn${u.start && u.startNev === cimNev(c) ? ' pri' : ''}" data-act="utCimKedv" data-i="${i}">${cimIkon(c)} ${esc(cimNev(c))}</button>`).join('')}
+  <button type="button" class="link" data-act="cimekNyit" style="min-height:36px;padding:0 4px">${cimek.length ? t('Címeim') : '＋ ' + t('Kedvenc cím')}</button></div>
   ${nyelvValaszto()}
   ${u.keres ? `<p class="box">${t('Útvonal keresése…')}</p>` : ''}
   ${u.hiba ? `<p class="msg">${esc(u.hiba)}</p>` : ''}
@@ -1793,10 +1806,20 @@ function renderBeall() {
   <p class="small">${t('Automatikus: a telefonod vagy a géped beállítását követi.')}</p>
   <h3>${t('Nyelv')}</h3>
   ${nyelvValaszto()}
+  <h3>👶 ${t('Babakocsi')}</h3>
+  ${kocsiValaszto()}
+  <p class="small">${t(KOCSI[kocsi][2])}</p>
+  <h3>🏠 ${t('Kedvenc címek')}</h3>
+  <p class="small">${cimek.length ? cimek.map(c => cimIkon(c) + ' ' + esc(cimNev(c))).join(' · ') : t('Még nincs kedvenc címed.')}</p>
+  <p><button type="button" class="btn" data-act="cimekNyit">${t('Kedvenc címek kezelése')}</button></p>
+  <h3>🙂 ${t('Fotók')}</h3>
+  <label class="kapcs"><input type="checkbox" data-n="arcBe"${arcBe() ? ' checked' : ''}> ${t('Arcok automatikus elmosása feltöltés előtt')}</label>
+  <p class="small">${t('A felismerés a telefonodon fut, a kép nem megy el sehova. Az első fotónál kb. 1,5 MB-ot tölt le.')}</p>
   <h3>⌚ ${t('Okosóra')}</h3>
   ${oraBeallitas()}
   <h3>🔔 ${t('Értesítések')}</h3>
   ${pushBeallitas()}
+  <p><button type="button" class="btn" data-act="riasztNyit">⚠️ ${t('Riasztás a környékről')}</button></p>
   <h3>🗺️ ${t('Offline térkép')}</h3>
   ${terkepBeallitas()}
   <h3>🧭 ${t('Útvonaltervezés net nélkül')}</h3>
@@ -1881,6 +1904,21 @@ function oraBeallitas() {
   return `<label class="kapcs"><input type="checkbox" data-n="oraBe"${be ? ' checked' : ''}${IOS || ANDROID_APP ? ' disabled' : ''}> ${t('Értesítés a fordulókról az órára')}</label>
   <p class="small">${megj}</p>${oraUzenet ? `<p class="msg">${oraUzenet}</p>` : ''}`;
 }
+document.addEventListener('change', async e => {
+  const n = e.target.dataset?.n; if (!n) return;
+  if (n === 'arcBe') { try { localStorage.setItem('gordulo-arc', e.target.checked ? '1' : '0'); } catch (x) {} if (e.target.checked) arcBetolt().catch(() => {}); }
+  else if (n === 'setaKor' && setaUj) { setaUj.kor = e.target.checked; setaUtFrissit(); }
+  else if (n === 'setaUjNyilv' && setaUj) setaUj.nyilvanos = e.target.checked;
+  else if (n === 'setaUjRiaszt' && setaUj) setaUj.riaszt = e.target.checked;
+  else if ((n === 'setaRiaszt' || n === 'setaNyilv') && setak.get(setaSel)) {
+    const s = setak.get(setaSel), mez = n === 'setaRiaszt' ? 'riaszt' : 'nyilvanos';
+    e.target.disabled = true;
+    const {error} = await sb.from('setak').update({[mez]: e.target.checked}).eq('id', s.id);
+    if (error) { e.target.checked = !e.target.checked; $('setaMsg').textContent = hibaSzoveg(error); } else s[mez] = e.target.checked;
+    e.target.disabled = false;
+    if (!error && view === 'seta') renderSeta();
+  }
+});
 document.addEventListener('change', e => {
   if (e.target.id !== 'uhBe') return;
   try { localStorage.setItem('gordulo-uthalo-be', e.target.checked ? '1' : '0'); } catch (x) {}
@@ -1933,6 +1971,8 @@ function feliratok() {
   $('menuTop').textContent = t('Toplista');
   $('menuKozel').textContent = t('A közelemben');
   $('menuGyors').textContent = t('Akadály jelzése');
+  $('menuAjanlo').textContent = t('Hova menjünk ma?'); $('menuSetak').textContent = t('Séták');
+  $('menuHaza').textContent = t('Útvonal haza'); $('menuRiaszt').textContent = t('Riasztás a környékről');
   $('gyorsBtn').title = t('Akadály jelzése'); $('gyorsBtn').setAttribute('aria-label', t('Akadály jelzése'));
   document.querySelector('.legend').innerHTML = `<span><i style="background:var(--g)"></i>${t('Könnyen járható')}</span><span><i style="background:var(--y)"></i>${t('Nehézkes')}</span><span><i style="background:var(--r)"></i>${t('Nem járható')}</span><span><b class="jt"></b>${t('Helyek: játszótér, pelenkázó, szoptatóhely, lift, családbarát hely')}</span><span>⚠️ ${t('Ideiglenes akadály')}</span>`;
 }
@@ -1970,18 +2010,14 @@ function renderNew() {
   <p class="msg" id="nmsg"></p><div class="row"><button type="button" class="btn pri" id="nsave" data-act="save">${t('Mentés')}</button><button type="button" class="btn" data-act="cancel">${t('Mégse')}</button></div>`;
   $('nname').addEventListener('input', e => { draft.name = e.target.value; upNew(); });
   $('nnote').addEventListener('input', e => { draft.note = e.target.value; });
-  $('nphoto').addEventListener('change', e => {
+  $('nphoto').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
-    const url = URL.createObjectURL(f), im = new Image();
-    im.onload = () => {
-      const sc = Math.min(1, 1280 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
-      cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
-      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
-      URL.revokeObjectURL(url);
-      cv.toBlob(b => { draft.blob = b; draft.prev = cv.toDataURL('image/jpeg', .6); $('prev').innerHTML = `<img src="${draft.prev}" alt="${t('Előnézet')}">`; }, 'image/jpeg', .82);
-    };
-    im.onerror = () => { $('nmsg').textContent = t('Ezt a képet nem tudom megnyitni. Próbálj JPG-t vagy PNG-t.'); };
-    im.src = url;
+    const d = draft; $('prev').innerHTML = `<p class="small">${t('Fotó feldolgozása…')}</p>`;
+    try {
+      const k = await kepKicsinyit(f); if (d !== draft) return;
+      d.blob = k.blob; d.prev = k.prev; d.arcok = k.arcok;
+      $('prev').innerHTML = `<img src="${d.prev}" alt="${t('Előnézet')}">${arcUzenet(k.arcok) ? `<p class="small">${arcUzenet(k.arcok)}</p>` : ''}`;
+    } catch (x) { $('prev').innerHTML = ''; $('nmsg').textContent = t('Ezt a képet nem tudom megnyitni. Próbálj JPG-t vagy PNG-t.'); }
   });
   upNew();
 }
@@ -2027,9 +2063,10 @@ async function autoNev(d) {
     const j = await (await fetch(`https://photon.komoot.io/reverse?lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}&lang=default`, {signal: ac.signal})).json();
     const p = j.features?.[0]?.properties || {};
     const hol = [p.street || p.name, p.district || p.city].filter(Boolean);
+    if (d.alap === '') return hol.length ? [...new Set(hol)].join(', ') : t('Kijelölt hely');
     if (hol.length) return (alap + ' – ' + [...new Set(hol)].join(', ')).slice(0, 80);
   } catch (e) {}
-  return alap;
+  return d.alap === '' ? t('Kijelölt hely') : alap;
 }
 
 async function saveSzerk() {
@@ -2324,7 +2361,8 @@ function renderGyors() {
   <p class="msg" id="gyMsg"></p>`;
   $('gyFoto').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { const k = await kepKicsinyit(f); g.blob = k.blob; g.prev = k.prev; renderGyors(); }
+    $('gyMsg').innerHTML = `<span class="small">${t('Fotó feldolgozása…')}</span>`;
+    try { const k = await kepKicsinyit(f); g.blob = k.blob; g.prev = k.prev; renderGyors(); if (arcUzenet(k.arcok)) $('gyMsg').innerHTML = `<span class="small">${arcUzenet(k.arcok)}</span>`; }
     catch (x) { $('gyMsg').textContent = t('Ezt a képet nem tudom megnyitni. Próbálj JPG-t vagy PNG-t.'); }
   };
   $('hint').textContent = g.hely ? t('Koppints a térképre, ha máshol van az akadály') : t('Koppints az akadály helyére');
@@ -2422,13 +2460,468 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('bemutato').hidd
 /* ---------- gyorsindítók (manifest shortcuts, Android-ikon hosszú nyomása): ?m=gyors | uj | kozel&t=… ---------- */
 function inditoKezel() {
   const p = new URLSearchParams(location.search), m = p.get('m'); if (!m) return false;
-  p.delete('m'); const tip = p.get('t'); p.delete('t');
+  p.delete('m'); const tip = p.get('t'), kid = +p.get('k'); p.delete('t'); p.delete('k');
   history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : '') + location.hash);
   if (m === 'gyors') gyorsNyit();
   else if (m === 'uj') startNew();
+  else if (m === 'ajanlo') ajanloNyit();
+  else if (m === 'kerdoiv' && kid) kerdoivNyit(kid);
+  else if (m === 'haza') hazaUt();
+  else if (m === 'setak') { view = 'setak'; render(); setakBetolt(); }
   else if (m === 'kozel') { view = 'kozel'; kozel.tip = HELYEK[tip] ? tip : ''; kozel.lista = []; render(); kozelKeres(); }
   else return false;
   return true;
+}
+
+/* ---------- babakocsi-profil: ehhez igazodik a babakocsis útvonal ---------- */
+const KOCSI = {
+  sima: ['👶', 'Sima babakocsi', 'Lépcső, meredek és rossz burkolat nélkül.'],
+  iker: ['👯', 'Ikres, széles babakocsi', 'A keskeny és az autókkal elállt járdát is kerülöm, ha mások ilyennek jelölték.'],
+  terep: ['🚙', 'Terepjáró babakocsi', 'Földút, murva és kisebb emelkedő is mehet; lépcső nem.']
+};
+let kocsi = 'sima';
+try { const k = localStorage.getItem('gordulo-kocsi'); if (KOCSI[k]) kocsi = k; } catch (e) {}
+const KESKENY = ['keskeny járda', 'autók a járdán', 'autó a járdán'];
+function kocsiValaszto(act = 'kocsi') {
+  return `<div class="kocsisel" role="group" aria-label="${t('Babakocsi')}">${Object.entries(KOCSI).map(([k, [ikon, nev]]) => `<button type="button" data-act="${act}" data-v="${k}" aria-pressed="${kocsi === k}"><span aria-hidden="true">${ikon}</span>${t(nev)}</button>`).join('')}</div>`;
+}
+function kocsiAllit(k) { if (!KOCSI[k]) return; kocsi = k; try { localStorage.setItem('gordulo-kocsi', k); } catch (e) {} }
+
+/* ---------- kedvenc címek (csak ezen az eszközön, a böngészőben) ---------- */
+const CIM_FAJTA = [['🏠', 'Otthon'], ['💼', 'Munkahely'], ['🧸', 'Bölcsőde, ovi'], ['👵', 'Nagyszülők'], ['⭐', 'Egyéb']];
+let cimek = [];
+try { cimek = JSON.parse(localStorage.getItem('gordulo-cimek')) || []; } catch (e) {}
+const cimekMent = () => { try { localStorage.setItem('gordulo-cimek', JSON.stringify(cimek)); } catch (e) {} };
+const cimIkon = c => (CIM_FAJTA.find(f => f[1] === c.fajta) || CIM_FAJTA[4])[0];
+const cimNev = c => c.nev || t(c.fajta);
+let cimUj = null;      // {fajta, nev, p, cim, talalat: [], kereses, hiba, terkep}
+// egy cím mint úti cél (az odavezetéshez)
+const cimElem = (c, i) => ({id: 'cim:' + i, nev: cimNev(c), tipus: 'pont', geom: {type: 'Point', coordinates: [c.p[1], c.p[0]]}});
+function renderCimek(uzenet = '') {
+  const u = cimUj;
+  panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a térképhez')}</button><h2>🏠 ${t('Kedvenc címeim')}</h2>
+  ${uzenet ? `<p class="box">${esc(uzenet)}</p>` : ''}
+  <p class="small">${t('Az útvonaltervezésnél egy koppintással választhatod őket. Csak ezen az eszközön tároljuk, nem kerülnek fel a szerverre.')}</p>
+  ${cimek.length ? `<ul class="list cimlista">${cimek.map((c, i) => `<li><div class="cimsor"><span class="cimikon" aria-hidden="true">${cimIkon(c)}</span><span><b>${esc(cimNev(c))}</b><small>${esc(c.cim || '')}</small></span>
+    <button type="button" class="btn" data-act="cimUt" data-i="${i}">🧭 ${t('Vezess ide')}</button><button type="button" class="link" data-act="cimTorol" data-i="${i}">${t('Törlés')}</button></div></li>`).join('')}</ul>` : ''}
+  ${u ? `<div class="box"><b>${t('Új cím')}</b>
+    <div class="chips" style="margin-top:8px">${CIM_FAJTA.map(([ikon, f]) => `<button type="button" class="chip" data-act="cimFajta" data-v="${esc(f)}" aria-pressed="${u.fajta === f}">${ikon} ${t(f)}</button>`).join('')}</div>
+    <label class="f" for="cimNevI">${t('Megnevezés')} <span class="small">(${t('nem kötelező')})</span></label><input type="text" id="cimNevI" maxlength="40" value="${esc(u.nev)}" placeholder="${esc(t(u.fajta))}">
+    <label class="f" for="cimKer">${t('Cím')}</label>
+    <form class="utcim" id="cimForm" role="search"><input type="search" id="cimKer" placeholder="${t('Írd be a címet, pl. Váci utca 10, Budapest')}" value="${esc(u.cim || '')}" autocomplete="off" enterkeyhint="search"></form>
+    ${u.talalat.length ? `<ul class="list" style="margin-top:6px">${u.talalat.map((f, i) => { const c = talCim(f.properties); return `<li><button type="button" data-act="cimTal" data-i="${i}"><i></i><b>${esc(c.fo)}</b><span></span><small>${esc(c.hol)}</small></button></li>`; }).join('')}</ul>` : ''}
+    <div class="row"><button type="button" class="btn" data-act="cimHol">📍 ${t('Ahol most vagyok')}</button><button type="button" class="btn" data-act="cimTerkep" aria-pressed="${!!u.terkep}">🗺️ ${t('Koppintok a térképen')}</button></div>
+    ${u.p ? `<p class="small">✓ ${esc(u.cim || t('Kijelölt hely'))}</p>` : ''}${u.hiba ? `<p class="msg">${esc(u.hiba)}</p>` : ''}
+    <div class="row"><button type="button" class="btn pri" data-act="cimMent" ${u.p ? '' : 'disabled'}>${t('Mentés')}</button><button type="button" class="btn" data-act="cimMegse">${t('Mégse')}</button></div></div>`
+    : `<div class="row"><button type="button" class="btn pri" data-act="cimUjNyit">＋ ${t('Új cím')}</button></div>`}`;
+  const f = $('cimForm');
+  if (f) {
+    $('cimNevI').addEventListener('input', e => { u.nev = e.target.value; });
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const q = $('cimKer').value.trim(); if (!q) return;
+      u.cim = q; u.hiba = '';
+      try {
+        const c = map.getCenter();
+        const j = await (await fetch('https://photon.komoot.io/api/?limit=5&lang=default&bbox=16.1,45.7,22.95,48.6&lat=' + c.lat.toFixed(3) + '&lon=' + c.lng.toFixed(3) + '&q=' + encodeURIComponent(q))).json();
+        u.talalat = (j.features || []).filter(f => !f.properties.countrycode || f.properties.countrycode === 'HU');
+        if (!u.talalat.length) u.hiba = t('Nem találtam ezt a címet: ') + q;
+      } catch (x) { u.hiba = t('A keresés most nem elérhető'); }
+      if (view === 'cimek') renderCimek();
+    });
+  }
+  $('hint').textContent = t('Koppints a térképen a címre'); $('hint').classList.toggle('on', !!u?.terkep);
+}
+map.on('click', e => {
+  if (view !== 'cimek' || !cimUj?.terkep) return;
+  const p = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
+  if (!magyarE(p)) return;
+  cimUj.p = p; cimUj.terkep = false; cimUj.cim = '';
+  autoNev({t: 'pont', pts: [p], alap: ''}).then(n => { if (cimUj && cimUj.p === p) { cimUj.cim = n; if (view === 'cimek') renderCimek(); } });
+  renderCimek();
+});
+// útvonal haza: a helyedről az „Otthon” címre
+function hazaUt() {
+  const i = cimek.findIndex(c => c.fajta === 'Otthon');
+  if (i < 0) { cimUj = {fajta: 'Otthon', nev: '', p: null, cim: '', talalat: [], hiba: ''}; view = 'cimek'; render(); renderCimek(t('Előbb add meg az otthonod címét, utána egy koppintással hazavezetlek.')); return; }
+  startUt(cimElem(cimek[i], i)); utSajatHely();
+}
+
+/* ---------- Hova menjünk ma? – 3 ötlet a közelben: idő, nyitvatartás, távolság, értékelés ---------- */
+let ajanlo = {hely: null, keres: false, hiba: '', lista: [], kezd: 0};
+function ajanloNyit() {
+  ajanlo = {hely: null, keres: true, hiba: '', lista: [], kezd: 0};
+  view = 'ajanlo'; render(); panel.scrollTop = 0;
+  idoBetolt();
+  helyKer(p => { ajanlo.hely = [p.coords.latitude, p.coords.longitude]; ajanloBetolt(); },
+    () => { const c = map.getCenter(); ajanlo.hely = [c.lat, c.lng]; ajanlo.terkeprol = true; ajanloBetolt(); });
+}
+function ajanloPont(it, m) {
+  const w = idoTipus(idojaras), ok = [], cim = it.cimkek || [];
+  const arnyek = cim.includes('árnyékos'), fedett = cim.includes('fedett') || it.tipus === 'csaladbarat';
+  let p = it.ertekeles_db ? Number(it.atlag) : it.osm ? 3 : 3.4;
+  if (it.ertekeles_db) ok.push('⭐ ' + tizedes(String(it.atlag)));
+  p -= m / 1000 * 0.7;
+  ok.push('📍 ' + tavSzoveg(m / 1000));
+  const ny = nyitvaAllapot(it);
+  if (ny?.most === false) return null;                     // most zárva: kimarad
+  if (ny?.most) { p += 0.3; ok.push('🟢 ' + (ny.zar ? t('nyitva {0}-ig', ny.zar) : t('Most nyitva'))); }
+  if (!it.osm) { p += {g: 0.5, y: 0, r: -2}[it.allapot] || 0; if (elavult(it)) p -= 0.3; }
+  if (it.partner) { p += 0.4; ok.push('⭐ ' + t('Bababarát partner')); }
+  if (w === 'eso' || w === 'ho') { if (fedett) { p += 1.5; ok.push('☔ ' + t('fedett')); } else p -= 1.5; }
+  else if (w === 'hoseg') { if (arnyek || fedett) { p += 1; ok.push(arnyek ? '🌳 ' + t('árnyékos') : '❄️ ' + t('hűvös hely')); } else p -= 0.6; }
+  else if (w === 'fagy') { if (it.tipus === 'csaladbarat') { p += 0.8; ok.push('☕ ' + t('meleg helyen')); } }
+  for (const c of ['babahinta', 'homokozó', 'játszósarok', 'etetőszék', 'pelenkázó']) if (cim.includes(c) && ok.length < 6) { p += 0.1; ok.push(t(c)); }
+  return {it, m, p, ok};
+}
+async function ajanloBetolt() {
+  const [la, ln] = ajanlo.hely, dl = 0.03, dn = 0.045, tip = ['jatszoter', 'csaladbarat'];
+  const {data, error} = await sb.from('jelolesek_osszes').select('*').in('tipus', tip).eq('rejtett', false)
+    .gte('min_lat', la - dl).lte('max_lat', la + dl).gte('min_lng', ln - dn).lte('max_lng', ln + dn).limit(300);
+  let l = error ? [] : data.filter(d => !lejart(d));
+  l.forEach(d => { if (!items.has(d.id)) items.set(d.id, d); });
+  const osm = (osmAdat || []).filter(o => tip.includes(o.tipus) && Math.abs(o.min_lat - la) < dl && Math.abs(o.min_lng - ln) < dn
+    && !l.some(it => it.tipus === o.tipus && tavM(ll(it.geom.coordinates), [o.min_lat, o.min_lng]) < 30));
+  ajanlo.lista = l.concat(osm).map(it => ajanloPont(it, tavM([la, ln], ll(it.geom.coordinates)))).filter(Boolean).sort((a, b) => b.p - a.p).slice(0, 12);
+  ajanlo.keres = false; ajanlo.hiba = error && !ajanlo.lista.length ? hibaSzoveg(error) : '';
+  if (view === 'ajanlo') renderAjanlo();
+}
+function renderAjanlo() {
+  const a = ajanlo, w = idojaras, l = a.lista.slice(a.kezd, a.kezd + 3);
+  panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a térképhez')}</button><h2>✨ ${t('Hova menjünk ma?')}</h2>
+  ${w ? `<div id="idoHely">${idoHtml()}</div>` : ''}
+  ${a.keres ? `<p class="box">${t('Keresem a legjobb helyeket a közelben…')}</p>` : ''}${a.hiba ? `<p class="msg">${esc(a.hiba)}</p>` : ''}
+  ${a.terkeprol ? `<p class="small">${t('A helyedet nem kaptam meg, ezért a térkép közepe körül kerestem.')}</p>` : ''}
+  ${!a.keres && a.hely ? (l.length ? l.map(({it, ok}, i) => `<div class="ajkartya"><div class="ajfej"><span class="ajszam">${a.kezd + i + 1}</span><div><b>${esc(it.osm ? osmNev(it) : it.nev)}</b><small>${t(TIPUS[it.tipus])}</small></div></div>
+      <div class="chips">${ok.map(o => `<span class="chip">${esc(o)}</span>`).join('')}</div>
+      <div class="row"><button type="button" class="btn pri" data-act="ajVezet" data-id="${esc(it.id)}">🧭 ${t('Vezess oda')}</button><button type="button" class="btn" data-act="kozelNyit2" data-id="${esc(it.id)}">${t('Megnézem')}</button></div></div>`).join('')
+      + (a.lista.length > a.kezd + 3 ? `<div class="row"><button type="button" class="btn" data-act="ajTovabb">🔄 ${t('Más ötletek')}</button></div>` : a.kezd ? `<div class="row"><button type="button" class="btn" data-act="ajElolrol">🔄 ${t('Előröl')}</button></div>` : '')
+    : `<p class="box">${t('3 km-en belül most nem találtam nyitva lévő játszóteret vagy családbarát helyet. Ha tudsz egyet, jelöld be!')}</p>`) : ''}
+  <p class="small">${t('Az ötleteket az időjárás, a nyitvatartás, a távolság és a többi szülő értékelése alapján válogatom.')}</p>`;
+}
+
+/* ---------- mentett séták (public.setak) ---------- */
+const setaLayer = L.layerGroup().addTo(map);
+const SETA_SZIN = '#7b3fe4';
+let setak = new Map(), setaSel = null, setaUj = null, setaLista = {mod: 'kozel', l: [], keres: false, hiba: ''};
+const setaPts = s => s.geom.coordinates.map(ll);
+const hosszM = pts => pts.reduce((o, p, i) => i ? o + tavM(pts[i - 1], p) : 0, 0);
+const setaPerc = m => Math.max(1, Math.round(m / 1000 / 3.5 * 60));      // babakocsival kb. 3,5 km/h
+function setaRajz(pts, kor, kiemel = true) {
+  setaLayer.clearLayers();
+  if (pts.length < 2) { pts.forEach(p => L.circleMarker(p, {radius: 7, color: SETA_SZIN, weight: 4, fillColor: '#fff', fillOpacity: 1, interactive: false}).addTo(setaLayer)); return; }
+  L.polyline(pts, {color: '#fff', weight: 11, opacity: .9, interactive: false}).addTo(setaLayer);
+  L.polyline(pts, {color: SETA_SZIN, weight: 6, opacity: kiemel ? .95 : .6, lineCap: 'round', lineJoin: 'round', interactive: false}).addTo(setaLayer);
+  L.marker(pts[0], {icon: L.divIcon({className: 'setajel', html: '<span>▶</span>', iconSize: [26, 26], iconAnchor: [13, 13]}), interactive: false}).addTo(setaLayer);
+  if (!kor) L.marker(pts[pts.length - 1], {icon: L.divIcon({className: 'setajel vege', html: '<span>🏁</span>', iconSize: [26, 26], iconAnchor: [13, 13]}), interactive: false}).addTo(setaLayer);
+}
+const setaKeret = pts => { const telo = matchMedia('(max-width:760px)').matches; map.fitBounds(L.latLngBounds(pts), {paddingTopLeft: [30, 30], paddingBottomRight: [30, telo ? Math.round(innerHeight * 0.45) : 30], maxZoom: 17}); };
+async function setakBetolt() {
+  const l = setaLista; l.keres = true; l.hiba = ''; if (view === 'setak') renderSetak();
+  let q = sb.from('setak_osszes').select('*').order('letrehozva', {ascending: false}).limit(60);
+  if (l.mod === 'sajat') q = q.eq('szerzo', user?.id);
+  else { const b = map.getBounds().pad(0.5); q = q.eq('nyilvanos', true).lte('min_lat', b.getNorth()).gte('max_lat', b.getSouth()).lte('min_lng', b.getEast()).gte('max_lng', b.getWest()); }
+  const {data, error} = await q;
+  l.keres = false; l.hiba = error ? hibaSzoveg(error) : ''; l.l = data || [];
+  l.l.forEach(s => setak.set(s.id, s));
+  if (view === 'setak') renderSetak();
+}
+function renderSetak() {
+  const l = setaLista;
+  panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a térképhez')}</button><h2>🚶 ${t('Séták')}</h2>
+  <p class="small">${t('Babakocsival bejárt kedvenc séták. Ments el egyet, oszd meg, vagy járd végig, amit más ajánl.')}</p>
+  <div class="seg" role="group"><button type="button" data-act="setaMod" data-v="kozel" aria-pressed="${l.mod === 'kozel'}">${t('Ezen a környéken')}</button><button type="button" data-act="setaMod" data-v="sajat" aria-pressed="${l.mod === 'sajat'}">${t('Sajátjaim')}</button></div>
+  <div class="row"><button type="button" class="btn pri" data-act="setaUjNyit">＋ ${t('Új séta rajzolása')}</button></div>
+  ${l.keres ? `<p class="small">${t('Betöltés…')}</p>` : l.hiba ? `<p class="msg">${esc(l.hiba)}</p>`
+    : l.mod === 'sajat' && !user ? `<p class="box">${t('A saját sétáidat belépés után látod.')}</p>`
+    : l.l.length ? `<ul class="list">${l.l.map(s => `<li><button type="button" data-act="setaNyit" data-id="${esc(s.id)}"><i class="dot" style="background:${SETA_SZIN}"></i><b>${esc(s.nev)}</b><span class="tav">${tavSzoveg(s.hossz_m / 1000)}</span><small>${s.kor ? '🔁 ' + t('körséta') + ' · ' : ''}${t('kb. {0}', idoSzoveg(setaPerc(s.hossz_m)))} · ${esc(s.szerzo_nev)}${s.nyilvanos ? '' : ' · 🔒 ' + t('csak te látod')}</small></button></li>`).join('')}</ul>`
+    : `<p class="box">${l.mod === 'sajat' ? t('Még nincs mentett sétád.') : t('Ezen a környéken még senki nem osztott meg sétát. Légy te az első!')}</p>`}`;
+}
+async function setaNyit(id) {
+  let s = setak.get(id);
+  if (!s) { const {data} = await sb.from('setak_osszes').select('*').eq('id', id).maybeSingle(); if (!data) return false; s = data; setak.set(id, s); }
+  setaSel = id; view = 'seta'; render(); panel.scrollTop = 0;
+  setaKeret(setaPts(s));
+  return true;
+}
+// a séta mentén lévő fontos jelölések (akadály, nem járható, nehézkes, lift)
+async function setaMenten(s) {
+  const pts = setaPts(s);
+  const {data} = await sb.from('jelolesek_osszes').select('*').eq('rejtett', false)
+    .lte('min_lat', s.max_lat + 0.0005).gte('max_lat', s.min_lat - 0.0005).lte('min_lng', s.max_lng + 0.0007).gte('max_lng', s.min_lng - 0.0007).limit(400);
+  (data || []).forEach(d => { if (!items.has(d.id)) { items.set(d.id, d); drawItem(d); } });
+  const minta = pts.length > 300 ? pts.filter((p, i) => i % 2 === 0) : pts;
+  return (data || []).filter(it => !lejart(it) && (it.tipus === 'akadaly' || it.tipus === 'lift' || (!HELYEK[it.tipus] && it.allapot !== 'g'))
+    && (it.tipus === 'szakasz' ? it.geom.coordinates.map(ll) : [ll(it.geom.coordinates)]).some(p => minta.some(q => tavM(p, q) < 40)));
+}
+async function renderSeta() {
+  const s = setak.get(setaSel); if (!s) { view = 'setak'; return render(); }
+  const sajat = user && s.szerzo === user.id, mod = profil?.moderator, m = s.hossz_m;
+  setaRajz(setaPts(s), s.kor);
+  panel.innerHTML = `<button type="button" class="back" data-act="setakVissza">‹ ${t('Séták')}</button>
+  <div><span class="pill" style="background:${SETA_SZIN};color:#fff">🚶 ${s.kor ? t('Körséta') : t('Séta')}</span>${s.nyilvanos ? '' : `<span class="kind">🔒 ${t('csak te látod')}</span>`}${s.rejtett ? `<span class="kind">· ${t('elrejtve')}</span>` : ''}</div>
+  <h2>${esc(s.nev)}</h2>
+  <div class="utossz"><div><big>${tavSzoveg(m / 1000)}</big><span>${t('kb. {0} babakocsival', idoSzoveg(setaPerc(m)))}</span></div></div>
+  <div class="row" style="margin:4px 0 10px"><button type="button" class="btn pri" data-act="setaIndul">🧭 ${t('Vezess a kezdőpontjához')}</button><button type="button" class="btn" data-act="setaMegoszt">🔗 ${t('Megosztás')}</button></div>
+  <p class="small jelolte">${t('Mentette:')} ${esc(s.szerzo_nev)}, ${mikor(s.letrehozva)}</p>
+  ${s.leiras ? `<p class="desc">${esc(s.leiras)}</p>` : ''}
+  <h3>${t('Útközben figyelj')}</h3><div id="setaMenten"><p class="small">${t('Betöltés…')}</p></div>
+  ${sajat ? `<h3>${t('Beállítások')}</h3>
+    <label class="kapcs"><input type="checkbox" data-n="setaRiaszt"${s.riaszt ? ' checked' : ''}> 🔔 ${t('Szólj, ha új akadály kerül a séta mellé')}</label>
+    ${s.riaszt && !pushBe() ? `<p class="small">${t('Ehhez kapcsold be az értesítéseket a Beállításokban.')}</p>` : ''}
+    <label class="kapcs"><input type="checkbox" data-n="setaNyilv"${s.nyilvanos ? ' checked' : ''}> ${t('Mások is láthatják')}</label>` : ''}
+  <p class="msg" id="setaMsg"></p>
+  <div class="row" style="margin-top:16px">${sajat || mod ? `<button type="button" class="btn danger" data-act="setaTorol">${t('Séta törlése')}</button>` : ''}
+  ${mod && !sajat ? `<button type="button" class="btn" data-act="setaRejt">${s.rejtett ? t('Megjelenítés') : t('Elrejtés')}</button>` : ''}</div>`;
+  const l = await setaMenten(s);
+  const d = $('setaMenten'); if (!d || setaSel !== s.id || view !== 'seta') return;
+  d.innerHTML = l.length ? `<ul class="list">${l.map(it => `<li><button type="button" class="st-${it.allapot}" data-act="open" data-id="${esc(it.id)}"><i class="dot${HELYEK[it.tipus] ? ' jt' : ''}"></i><b>${esc(it.nev)}</b><span></span><small>${t(TIPUS[it.tipus])} · ${stNev(it.tipus, it.allapot)}</small></button></li>`).join('')}</ul>`
+    : `<p class="small">✓ ${t('Nincs ismert akadály a séta mentén.')}</p>`;
+}
+// új séta: koppintásokkal (a vonal követi az utat), vagy egy megtervezett útvonalból
+function setaUjNyit(pts) {
+  if (!user) { view = 'auth'; render(); renderAuth('be', t('Sétát belépés után menthetsz. Ha még nincs fiókod, regisztrálj, csak egy perc.')); return; }
+  setaUj = {wps: [], pts: pts || [], fix: !!pts, kor: false, nev: '', leiras: '', nyilvanos: true, riaszt: false, keres: false, hiba: ''};
+  view = 'setaUj'; render(); panel.scrollTop = 0;
+  if (pts) setaKeret(pts);
+}
+let setaSeq = 0;
+async function setaUtFrissit() {
+  const d = setaUj; if (!d || d.fix) return;
+  const seq = ++setaSeq, wps = d.kor && d.wps.length > 1 ? d.wps.concat([d.wps[0]]) : d.wps;
+  if (wps.length < 2) { d.pts = wps.slice(); renderSetaUj(); return; }
+  d.keres = true; renderSetaUj();
+  try { const p = await utvonal(wps); if (seq !== setaSeq || d !== setaUj) return; d.pts = p; d.hiba = ''; }
+  catch (e) { if (seq !== setaSeq || d !== setaUj) return; d.pts = wps.slice(); d.hiba = t('Az útvonaltervező most nem érhető el, ezért egyenessel kötöttem össze a pontokat.'); }
+  d.keres = false; renderSetaUj();
+}
+function renderSetaUj() {
+  const d = setaUj; if (!d) { view = 'setak'; return render(); }
+  const m = hosszM(d.pts);
+  setaRajz(d.pts.length ? d.pts : d.wps, d.kor);
+  if (!d.fix) d.wps.forEach(p => L.circleMarker(p, {radius: 6, color: SETA_SZIN, weight: 3, fillColor: '#fff', fillOpacity: 1, interactive: false}).addTo(setaLayer));
+  panel.innerHTML = `<button type="button" class="back" data-act="setaUjMegse">‹ ${t('Mégse')}</button><h2>🚶 ${t('Új séta')}</h2>
+  ${d.fix ? `<p class="loc">${t('A megtervezett útvonalat mentem el sétaként.')}</p>`
+    : `<p class="loc">${t('Koppints a séta elejére, aztán sorban a fontosabb pontjaira. A vonal követi az utat.')} ${t('Pontok:')} ${d.wps.length}${d.wps.length ? ` · <button type="button" class="link" data-act="setaVissza1" style="padding:0;min-height:0">${t('utolsó törlése')}</button>` : ''}</p>
+    <label class="kapcs"><input type="checkbox" data-n="setaKor"${d.kor ? ' checked' : ''}> 🔁 ${t('Körséta (visszaér a kezdőponthoz)')}</label>`}
+  ${d.keres ? `<p class="small">${t('Útvonal keresése…')}</p>` : ''}${d.hiba ? `<p class="msg">${esc(d.hiba)}</p>` : ''}
+  ${m ? `<p class="small"><b>${tavSzoveg(m / 1000)}</b> · ${t('kb. {0} babakocsival', idoSzoveg(setaPerc(m)))}</p>` : ''}
+  <label class="f" for="setaNev">${t('Név')}</label><input type="text" id="setaNev" maxlength="80" value="${esc(d.nev)}" placeholder="${t('pl. Margitszigeti kör a játszótérig')}">
+  <label class="f" for="setaLeir">${t('Leírás')} <span class="small">(${t('nem kötelező')})</span></label><textarea id="setaLeir" maxlength="1000" placeholder="${t('Mire figyeljenek a többiek? Hol lehet megpihenni, pelenkázni?')}">${esc(d.leiras)}</textarea>
+  <label class="kapcs"><input type="checkbox" data-n="setaUjNyilv"${d.nyilvanos ? ' checked' : ''}> ${t('Mások is láthatják')}</label>
+  <label class="kapcs"><input type="checkbox" data-n="setaUjRiaszt"${d.riaszt ? ' checked' : ''}> 🔔 ${t('Szólj, ha új akadály kerül a séta mellé')}</label>
+  <p class="msg" id="setaUjMsg"></p>
+  <div class="row"><button type="button" class="btn pri" data-act="setaMent" ${d.pts.length < 2 || d.keres ? 'disabled' : ''}>${t('Mentés')}</button><button type="button" class="btn" data-act="setaUjMegse">${t('Mégse')}</button></div>`;
+  $('setaNev').addEventListener('input', e => { d.nev = e.target.value; });
+  $('setaLeir').addEventListener('input', e => { d.leiras = e.target.value; });
+  $('hint').textContent = d.fix ? '' : d.wps.length ? t('Koppints a következő pontra') : t('Koppints a séta elejére');
+  $('hint').classList.toggle('on', !d.fix);
+}
+map.on('click', e => {
+  if (view !== 'setaUj' || !setaUj || setaUj.fix) return;
+  const p = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
+  if (!magyarE(p)) return;
+  if (setaUj.wps.length >= 40) { $('setaUjMsg').textContent = t('Egy séta legfeljebb 40 pontból állhat.'); return; }
+  setaUj.wps.push(p); setaUtFrissit();
+});
+async function setaMent(b) {
+  const d = setaUj; if (!d || d.pts.length < 2) return;
+  const nev = d.nev.trim();
+  if (nev.length < 2) { $('setaUjMsg').textContent = t('Adj nevet a sétának (legalább 2 betű).'); $('setaNev').focus(); return; }
+  b.disabled = true; $('setaUjMsg').innerHTML = `<span class="ok">${t('Mentés…')}</span>`;
+  const pts = egyszerusit(d.pts, 450);
+  const {data, error} = await sb.from('setak').insert({nev, leiras: d.leiras.trim() || null, kor: d.kor, nyilvanos: d.nyilvanos, riaszt: d.riaszt,
+    hossz_m: Math.round(hosszM(d.pts)), geom: {type: 'LineString', coordinates: pts.map(p => [+p[1].toFixed(6), +p[0].toFixed(6)])}}).select('id').single();
+  if (error) { b.disabled = false; $('setaUjMsg').textContent = hibaSzoveg(error); return; }
+  setaUj = null; setak.delete(data.id);
+  await setaNyit(data.id);
+}
+
+/* ---------- riasztás a környékről (public.figyelt_kornyekek; push: supabase/functions/ertesit) ---------- */
+const riasztLayer = L.layerGroup().addTo(map);
+let riaszt = {l: null, hiba: '', sugar: 1000, nev: ''};
+async function riasztBetolt() {
+  const {data, error} = await sb.from('figyelt_kornyekek').select('*').order('letrehozva');
+  riaszt.l = data || []; riaszt.hiba = error ? hibaSzoveg(error) : '';
+  if (view === 'riaszt') renderRiaszt();
+}
+function riasztKor() {
+  riasztLayer.clearLayers();
+  if (view !== 'riaszt') return;
+  for (const k of riaszt.l || []) L.circle([k.lat, k.lng], {radius: k.sugar_m, color: '#e39b0f', weight: 2, fillOpacity: .06, interactive: false}).addTo(riasztLayer);
+  L.circle(map.getCenter(), {radius: riaszt.sugar, color: '#1d2bd8', weight: 2, dashArray: '6 6', fillOpacity: .08, interactive: false}).addTo(riasztLayer);
+}
+map.on('move', () => { if (view === 'riaszt') riasztKor(); });
+function renderRiaszt() {
+  const r = riaszt;
+  riasztKor();
+  if (!user) { panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a térképhez')}</button><h2>🔔 ${t('Riasztás a környékről')}</h2><p class="box">${t('Belépés után kérhetsz riasztást.')} <button type="button" class="link" data-act="auth" style="padding:0;min-height:0">${t('Belépés')}</button></p>`; return; }
+  panel.innerHTML = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a térképhez')}</button><h2>🔔 ${t('Riasztás a környékről')}</h2>
+  <p class="small">${t('Értesítést küldök, ha valaki új akadályt (építkezés, elromlott lift, lezárt út…) jelez a figyelt környékeden vagy a riasztós sétáid mentén.')}</p>
+  ${pushBe() ? '' : `<div class="box">${t('Ehhez be kell kapcsolni az értesítéseket ezen az eszközön.')}${pushTud() && !ANDROID_APP ? `<div class="row"><button type="button" class="btn pri" data-act="pushIgen">🔔 ${t('Értesítések bekapcsolása')}</button></div>` : `<p class="small">${pushBeallitas()}</p>`}</div>`}
+  <h3>${t('Figyelt környékek')}</h3>
+  ${r.l === null ? `<p class="small">${t('Betöltés…')}</p>` : r.l.length ? `<ul class="list cimlista">${r.l.map(k => `<li><div class="cimsor"><span class="cimikon" aria-hidden="true">📍</span><span><b>${esc(k.nev)}</b><small>${t('{0} sugarú kör', tavSzoveg(k.sugar_m / 1000))}</small></span>
+      <button type="button" class="btn" data-act="riasztMutat" data-id="${k.id}">${t('Mutasd')}</button><button type="button" class="link" data-act="riasztTorol" data-id="${k.id}">${t('Törlés')}</button></div></li>`).join('')}</ul>`
+    : `<p class="small">${t('Még nem figyelsz egy környéket sem.')}</p>`}
+  ${r.hiba ? `<p class="msg">${esc(r.hiba)}</p>` : ''}
+  <div class="box"><b>${t('Új környék')}</b>
+    <p class="small" style="margin:4px 0 8px">${t('Told a térképet úgy, hogy a kék kör a figyelni kívánt környék legyen (pl. az otthonod, a bölcsőde útja).')}</p>
+    <div class="seg lejarsel" role="group">${[500, 1000, 2000, 5000].map(s => `<button type="button" data-act="riasztSugar" data-v="${s}" aria-pressed="${r.sugar === s}">${tavSzoveg(s / 1000)}</button>`).join('')}</div>
+    <label class="f" for="riasztNev">${t('Megnevezés')}</label><input type="text" id="riasztNev" maxlength="80" value="${esc(r.nev)}" placeholder="${t('pl. Otthon környéke')}">
+    <div class="row"><button type="button" class="btn pri" data-act="riasztMent">${t('Ezt a környéket figyelem')}</button></div></div>
+  <p class="small">${t('A sétáidnál a séta adatlapján kapcsolhatod be a riasztást.')}</p>`;
+  $('riasztNev').addEventListener('input', e => { r.nev = e.target.value; });
+}
+function riasztNyit() { riaszt.l = null; view = 'riaszt'; render(); panel.scrollTop = 0; if (user) riasztBetolt(); }
+
+/* ---------- arcok automatikus elmosása a feltöltött fotókon (face-api, csak a telefonon fut) ---------- */
+const arcBe = () => { try { return localStorage.getItem('gordulo-arc') !== '0'; } catch (e) { return true; } };
+let arcKesz = null;
+function arcBetolt() {
+  return arcKesz || (arcKesz = new Promise((ok, no) => {
+    if (window.faceapi) return ok();
+    const s = document.createElement('script'); s.src = 'lib/arc/face-api.js'; s.onload = ok; s.onerror = () => no(new Error('arc'));
+    document.head.appendChild(s);
+  }).then(() => faceapi.nets.tinyFaceDetector.loadFromUri('lib/arc')).catch(e => { arcKesz = null; throw e; }));
+}
+// a megtalált arcok helyén kockásítás; vissza: hány arcot talált (-1 = nem sikerült ellenőrizni)
+async function arcElmos(cv) {
+  if (!arcBe()) return 0;
+  try {
+    const dets = await Promise.race([
+      arcBetolt().then(() => faceapi.detectAllFaces(cv, new faceapi.TinyFaceDetectorOptions({inputSize: 512, scoreThreshold: 0.35}))),
+      new Promise((ok, no) => setTimeout(() => no(new Error('idő')), 20000))]);
+    const ctx = cv.getContext('2d'), kis = document.createElement('canvas'), kc = kis.getContext('2d');
+    for (const d of dets) {
+      const b = d.box, x = Math.max(0, Math.round(b.x - b.width * .2)), y = Math.max(0, Math.round(b.y - b.height * .3));
+      const w = Math.min(cv.width - x, Math.round(b.width * 1.4)), h = Math.min(cv.height - y, Math.round(b.height * 1.55));
+      if (w < 2 || h < 2) continue;
+      kis.width = 7; kis.height = Math.max(2, Math.round(7 * h / w));
+      kc.imageSmoothingEnabled = true; kc.drawImage(cv, x, y, w, h, 0, 0, kis.width, kis.height);
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(kis, 0, 0, kis.width, kis.height, x, y, w, h); ctx.restore();
+    }
+    return dets.length;
+  } catch (e) { return -1; }
+}
+const arcUzenet = n => n > 0 ? '🙂 ' + (n === 1 ? t('1 arcot elmostam a fotón.') : t('{0} arcot elmostam a fotón.', n))
+  : n < 0 ? '⚠️ ' + t('Az arcokat most nem tudtam ellenőrizni: nézd meg, nem látszik-e rajta valaki.') : '';
+
+
+/* ---------- kérdőívek (az admin rakja össze: admin-kerdoiv.js; táblák: kerdoivek, kerdoiv_valaszok) ---------- */
+let kerdoivek = null, kerdoivIdo = 0, kv = null;    // kv: a kitöltés alatt álló {k, v: {}, hiba, kuld, kesz}
+const kvKesz = () => { try { return JSON.parse(localStorage.getItem('gordulo-kerdoiv') || '{}'); } catch (e) { return {}; } };
+const kvJelol = (id, mit) => { try { const o = kvKesz(); o[id] = mit; localStorage.setItem('gordulo-kerdoiv', JSON.stringify(o)); } catch (e) {} };
+function kvEszkoz() {
+  try { let e = localStorage.getItem('gordulo-eszkoz'); if (!e) { e = (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 36); localStorage.setItem('gordulo-eszkoz', e); } return e; }
+  catch (x) { return null; }
+}
+const kvNyitott = k => k.allapot === 'aktiv' && (!k.vege || new Date(k.vege + 'T23:59:59') >= new Date());
+async function kerdoivBetolt() {
+  if (kerdoivek !== null && Date.now() - kerdoivIdo < 600e3) return kerdoivek;
+  kerdoivIdo = Date.now();
+  const {data} = await sb.from('kerdoivek').select('id, cim, leiras, allapot, vege, csak_belepett').eq('allapot', 'aktiv').order('letrehozva', {ascending: false}).limit(5);
+  kerdoivek = (data || []).filter(kvNyitott);
+  // belépve a szerveren is megnézzük, mit töltöttél már ki (másik eszközön is)
+  if (user && kerdoivek.length) {
+    const {data: v} = await sb.from('kerdoiv_valaszok').select('kerdoiv').in('kerdoiv', kerdoivek.map(k => k.id));
+    for (const x of v || []) if (kvKesz()[x.kerdoiv] !== 'kesz') kvJelol(x.kerdoiv, 'kesz');
+  }
+  return kerdoivek;
+}
+function kerdoivKartya() {
+  const o = kvKesz(), k = (kerdoivek || []).find(k => !o[k.id] || (typeof o[k.id] === 'number' && Date.now() - o[k.id] > 3 * 86400e3));
+  if (!k) return '';
+  return `<div class="kvkartya"><b>📋 ${esc(k.cim)}</b>${k.leiras ? `<p>${esc(k.leiras.length > 140 ? k.leiras.slice(0, 137) + '…' : k.leiras)}</p>` : ''}
+    <div class="row"><button type="button" class="btn pri" data-act="kvNyit" data-id="${k.id}">${t('Kitöltöm')}</button><button type="button" class="btn" data-act="kvKesobb" data-id="${k.id}">${t('Most nem')}</button></div></div>`;
+}
+async function kerdoivNyit(id) {
+  kv = {k: null, v: {}, hiba: '', kuld: false, kesz: false, betolt: true};
+  view = 'kerdoiv'; render(); panel.scrollTop = 0;
+  const {data, error} = await sb.from('kerdoivek').select('*').eq('id', id).maybeSingle();
+  if (!kv) return;
+  kv.betolt = false;
+  if (error || !data) kv.hiba = error ? hibaSzoveg(error) : t('Ez a kérdőív már nem tölthető ki. Köszönjük az érdeklődést!');
+  else if (!kvNyitott(data)) kv.hiba = t('Ez a kérdőív már nem tölthető ki. Köszönjük az érdeklődést!');
+  else kv.k = data;
+  if (kv.k && kvKesz()[id] === 'kesz') kv.kesz = 'mar';
+  if (view === 'kerdoiv') renderKerdoiv();
+}
+function renderKerdoiv() {
+  const d = kv; if (!d) { view = 'list'; return render(); }
+  const fej = `<button type="button" class="back" data-act="back">‹ ${t('Vissza a térképhez')}</button>`;
+  if (d.betolt) { panel.innerHTML = fej + `<p class="small">${t('Betöltés…')}</p>`; return; }
+  if (d.hiba && !d.k) { panel.innerHTML = fej + `<p class="box">${esc(d.hiba)}</p>`; return; }
+  const k = d.k;
+  if (d.kesz) { panel.innerHTML = fej + `<h2>📋 ${esc(k.cim)}</h2><div class="box kvkoszi">💜 <b>${d.kesz === 'mar' ? t('Ezt a kérdőívet már kitöltötted. Köszönjük!') : t('Köszönjük, hogy kitöltötted!')}</b><p class="small">${t('A válaszaid segítenek, hogy a Gördülünk még jobb legyen.')}</p></div>
+    <div class="row"><button type="button" class="btn pri" data-act="back">${t('Vissza a térképhez')}</button></div>`; return; }
+  if (k.csak_belepett && !user) { panel.innerHTML = fej + `<h2>📋 ${esc(k.cim)}</h2><p class="box">${t('Ezt a kérdőívet belépés után töltheted ki.')} <button type="button" class="link" data-act="auth" style="padding:0;min-height:0">${t('Belépés')}</button></p>`; return; }
+  const kesz = k.kerdesek.filter(q => kvVan(d.v[q.id])).length;
+  panel.innerHTML = fej + `<h2>📋 ${esc(k.cim)}</h2>${k.leiras ? `<p class="desc">${esc(k.leiras)}</p>` : ''}
+  <div class="kvhalad" aria-hidden="true"><i style="width:${Math.round(kesz / Math.max(1, k.kerdesek.length) * 100)}%"></i></div>
+  <form id="kvForm" novalidate>${k.kerdesek.map((q, i) => kvKerdesHtml(q, i, d.v[q.id])).join('')}
+  <p class="msg" id="kvMsg">${esc(d.hiba)}</p>
+  <div class="row"><button type="submit" class="btn pri" ${d.kuld ? 'disabled' : ''}>${d.kuld ? t('Küldés…') : t('Beküldöm')}</button></div>
+  <p class="small">${user ? t('A válaszaidat a fiókodhoz kötve mentjük, csak a szervezők látják.') : t('A válaszaidat név nélkül mentjük, csak a szervezők látják.')}</p></form>`;
+  $('kvForm').addEventListener('submit', e => { e.preventDefault(); kerdoivKuld(); });
+  $('kvForm').addEventListener('input', e => kvBeir(e.target));
+  $('kvForm').addEventListener('change', e => kvBeir(e.target));
+}
+const kvVan = x => x !== undefined && x !== null && x !== '' && !(Array.isArray(x) && !x.length);
+function kvKerdesHtml(q, i, v) {
+  const nev = 'kv-' + q.id, cim = `<legend><span class="kvszam">${i + 1}</span>${esc(q.kerdes)}${q.kotelezo ? ' <span class="kvkot" title="' + t('kötelező') + '">*</span>' : ''}</legend>`;
+  let tart = '';
+  if (q.tipus === 'egy' || q.tipus === 'tobb') {
+    const tip = q.tipus === 'egy' ? 'radio' : 'checkbox', vals = [].concat(v ?? []);
+    const egyeb = vals.find(x => !q.opciok.includes(x));
+    tart = q.opciok.map(o => `<label class="kvopc"><input type="${tip}" name="${nev}" value="${esc(o)}"${vals.includes(o) ? ' checked' : ''}><span>${esc(o)}</span></label>`).join('')
+      + (q.egyeb ? `<label class="kvopc"><input type="${tip}" name="${nev}" value="__egyeb"${egyeb !== undefined ? ' checked' : ''}><span>${t('Egyéb')}:</span><input type="text" class="kvegyeb" data-q="${esc(q.id)}" maxlength="200" value="${esc(egyeb !== undefined ? String(egyeb).replace(/^Egyéb: /, '') : '')}"></label>` : '');
+    if (q.tipus === 'tobb') tart = `<p class="small" style="margin:0 0 4px">${t('Többet is választhatsz.')}</p>` + tart;
+  } else if (q.tipus === 'skala') {
+    tart = `<div class="kvskala" role="radiogroup">${[1, 2, 3, 4, 5].map(s => `<label><input type="radio" name="${nev}" value="${s}"${+v === s ? ' checked' : ''}><span aria-label="${s}">${+v >= s ? '★' : '☆'}</span></label>`).join('')}</div>`
+      + (q.opciok?.[0] || q.opciok?.[1] ? `<div class="kvskalacim"><span>1 = ${esc(q.opciok[0] || '')}</span><span>5 = ${esc(q.opciok[1] || '')}</span></div>` : '');
+  } else if (q.tipus === 'igennem') {
+    tart = `<div class="seg" role="radiogroup">${[['igen', t('Igen')], ['nem', t('Nem')]].map(([e, s]) => `<label class="kvin"><input type="radio" name="${nev}" value="${e}"${v === e ? ' checked' : ''}><span>${s}</span></label>`).join('')}</div>`;
+  } else tart = `<textarea name="${nev}" maxlength="1000" rows="3" placeholder="${t('Írd ide a válaszod…')}">${esc(v || '')}</textarea>`;
+  return `<fieldset class="kvq" id="kvq-${esc(q.id)}">${cim}${tart}</fieldset>`;
+}
+function kvBeir(el) {
+  const d = kv; if (!d?.k) return;
+  const qid = el.dataset.q || (el.name || '').replace(/^kv-/, ''), q = d.k.kerdesek.find(x => x.id === qid); if (!q) return;
+  const f = $('kvForm');
+  if (q.tipus === 'egy' || q.tipus === 'tobb') {
+    const be = [...f.querySelectorAll(`input[name="kv-${CSS.escape(q.id)}"]:checked`)].map(x => x.value);
+    if (el.classList.contains('kvegyeb') && el.value && !be.includes('__egyeb')) { const r = f.querySelector(`input[name="kv-${CSS.escape(q.id)}"][value="__egyeb"]`); if (r) { r.checked = true; if (q.tipus === 'egy') be.length = 0; be.push('__egyeb'); } }
+    const egy = f.querySelector(`.kvegyeb[data-q="${CSS.escape(q.id)}"]`)?.value.trim();
+    const l = be.map(x => x === '__egyeb' ? (egy ? 'Egyéb: ' + egy : null) : x).filter(Boolean);
+    d.v[q.id] = q.tipus === 'egy' ? l[0] : l;
+  } else if (q.tipus === 'skala') {
+    d.v[q.id] = +(f.querySelector(`input[name="kv-${CSS.escape(q.id)}"]:checked`)?.value || 0) || undefined;
+    f.querySelectorAll(`input[name="kv-${CSS.escape(q.id)}"] + span`).forEach((s, i) => { s.textContent = d.v[q.id] > i ? '★' : '☆'; });
+  } else if (q.tipus === 'igennem') d.v[q.id] = f.querySelector(`input[name="kv-${CSS.escape(q.id)}"]:checked`)?.value;
+  else d.v[q.id] = el.value;
+  $('kvq-' + q.id)?.classList.remove('hiba');
+  const kesz = d.k.kerdesek.filter(x => kvVan(d.v[x.id])).length, h = panel.querySelector('.kvhalad i');
+  if (h) h.style.width = Math.round(kesz / d.k.kerdesek.length * 100) + '%';
+}
+async function kerdoivKuld() {
+  const d = kv; if (!d?.k || d.kuld) return;
+  const hiany = d.k.kerdesek.filter(q => q.kotelezo && !kvVan(typeof d.v[q.id] === 'string' ? d.v[q.id].trim() : d.v[q.id]));
+  panel.querySelectorAll('.kvq.hiba').forEach(x => x.classList.remove('hiba'));
+  if (hiany.length) {
+    hiany.forEach(q => $('kvq-' + q.id)?.classList.add('hiba'));
+    $('kvMsg').textContent = hiany.length === 1 ? t('Egy kötelező kérdés kimaradt.') : t('{0} kötelező kérdés kimaradt.', hiany.length);
+    $('kvq-' + hiany[0].id)?.scrollIntoView({behavior: 'smooth', block: 'center'});
+    return;
+  }
+  const valasz = {};
+  for (const q of d.k.kerdesek) { let x = d.v[q.id]; if (typeof x === 'string') x = x.trim().slice(0, 1000); if (kvVan(x)) valasz[q.id] = x; }
+  d.kuld = true; d.hiba = ''; renderKerdoiv();
+  const {error} = await sb.from('kerdoiv_valaszok').insert({kerdoiv: d.k.id, valasz, eszkoz: user ? null : kvEszkoz(), nyelv: nyelv || 'hu'});
+  d.kuld = false;
+  if (error && !/duplicate|unique/i.test(error.message)) { d.hiba = navigator.onLine ? hibaSzoveg(error) : t('Nincs internet. Próbáld újra, ha lesz térerő.'); return renderKerdoiv(); }
+  kvJelol(d.k.id, 'kesz'); d.kesz = error ? 'mar' : true;
+  renderKerdoiv(); panel.scrollTop = 0;
 }
 
 /* ---------- események ---------- */
@@ -2436,6 +2929,79 @@ panel.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, it = items.get(sel);
   if (act === 'flt') { flt[b.dataset.s] = !flt[b.dataset.s]; szuroValtozott(); }
+  else if (act === 'kocsi') { kocsiAllit(b.dataset.v); renderBeall(); }
+  else if (act === 'utKocsiNyit' && ut) { ut.kocsiNyit = !ut.kocsiNyit; renderUt(); }
+  else if (act === 'utKocsi' && ut) { kocsiAllit(b.dataset.v); ut.kocsiNyit = false; if (ut.start) utTervez(); else renderUt(); }
+  else if (act === 'utSetaba' && ut?.ered) setaUjNyit(ut.ered.pts.slice());
+  else if (act === 'utCimKedv' && ut) { const c = cimek[+b.dataset.i]; if (c) { ut.start = c.p.slice(); ut.startNev = cimNev(c); ut.cimSzoveg = ''; utTervez(); } }
+  else if (act === 'cimekNyit') { cimUj = null; view = 'cimek'; render(); panel.scrollTop = 0; }
+  else if (act === 'cimUjNyit') { cimUj = {fajta: cimek.some(c => c.fajta === 'Otthon') ? 'Egyéb' : 'Otthon', nev: '', p: null, cim: '', talalat: [], hiba: ''}; renderCimek(); }
+  else if (act === 'cimFajta' && cimUj) { cimUj.fajta = b.dataset.v; renderCimek(); }
+  else if (act === 'cimTal' && cimUj) { const f = cimUj.talalat[+b.dataset.i]; if (f) { const c = talCim(f.properties), [lng, lat] = f.geometry.coordinates; cimUj.p = [lat, lng]; cimUj.cim = c.fo + (c.hol ? ', ' + c.hol : ''); cimUj.talalat = []; renderCimek(); } }
+  else if (act === 'cimHol' && cimUj) {
+    const u = cimUj; u.hiba = t('Helymeghatározás…'); renderCimek();
+    helyKer(p => { if (u !== cimUj) return; u.p = [+p.coords.latitude.toFixed(6), +p.coords.longitude.toFixed(6)]; u.hiba = ''; u.cim = t('Ahol most vagyok');
+      autoNev({t: 'pont', pts: [u.p], alap: ''}).then(n => { if (u === cimUj && view === 'cimek') { u.cim = n; renderCimek(); } }); renderCimek(); },
+      e => { if (u === cimUj) { u.hiba = helyHiba(e); renderCimek(); } });
+  }
+  else if (act === 'cimTerkep' && cimUj) { cimUj.terkep = !cimUj.terkep; renderCimek(); }
+  else if (act === 'cimMent' && cimUj?.p) {
+    const u = cimUj; cimek.push({fajta: u.fajta, nev: u.nev.trim().slice(0, 40), p: u.p, cim: u.cim.slice(0, 120)}); cimekMent(); cimUj = null; renderCimek();
+  }
+  else if (act === 'cimMegse') { cimUj = null; renderCimek(); }
+  else if (act === 'cimTorol') { cimek.splice(+b.dataset.i, 1); cimekMent(); renderCimek(); }
+  else if (act === 'cimUt') { const i = +b.dataset.i, c = cimek[i]; if (c) { startUt(cimElem(c, i)); } }
+  else if (act === 'ajanlo') ajanloNyit();
+  else if (act === 'ajVezet') {
+    const x = ajanlo.lista.find(k => k.it.id === b.dataset.id); if (!x) return;
+    if (!items.has(x.it.id)) items.set(x.it.id, x.it);
+    startUt(x.it);
+    if (ajanlo.hely && !ajanlo.terkeprol) { ut.start = ajanlo.hely.slice(); ut.startNev = 'a helyedről'; utTervez(); }
+  }
+  else if (act === 'kozelNyit2') {
+    const x = ajanlo.lista.find(k => k.it.id === b.dataset.id); if (!x) return;
+    if (!items.has(x.it.id)) items.set(x.it.id, x.it);
+    map.setView(ll(x.it.geom.coordinates), 17); open(x.it.id);
+  }
+  else if (act === 'ajTovabb') { ajanlo.kezd += 3; renderAjanlo(); panel.scrollTop = 0; }
+  else if (act === 'ajElolrol') { ajanlo.kezd = 0; renderAjanlo(); panel.scrollTop = 0; }
+  else if (act === 'setaMod') { setaLista.mod = b.dataset.v; setakBetolt(); }
+  else if (act === 'setaUjNyit') setaUjNyit();
+  else if (act === 'setaNyit') setaNyit(b.dataset.id);
+  else if (act === 'setakVissza') { setaSel = null; view = 'setak'; render(); setakBetolt(); }
+  else if (act === 'setaIndul') {
+    const s = setak.get(setaSel); if (!s) return;
+    const p = setaPts(s)[0];
+    startUt({id: 'seta:' + s.id, nev: t('A séta kezdete: {0}', s.nev), tipus: 'pont', geom: {type: 'Point', coordinates: [p[1], p[0]]}});
+  }
+  else if (act === 'setaMegoszt') {
+    const s = setak.get(setaSel); if (!s) return;
+    const url = location.origin + location.pathname + '#s=' + s.id, cim = s.nev + ' – Gördülünk';
+    try { if (navigator.share) { await navigator.share({title: cim, text: cim, url}); return; } } catch (x) { if (x.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(url); $('setaMsg').innerHTML = `<span class="ok">${t('A link a vágólapra került.')}</span>`; } catch (x) { $('setaMsg').textContent = url; }
+  }
+  else if (act === 'setaTorol') {
+    if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = t('Biztosan? Nem vonható vissza. Kattints újra.'); return; }
+    const {error} = await sb.from('setak').delete().eq('id', setaSel);
+    if (error) { $('setaMsg').textContent = hibaSzoveg(error); return; }
+    setak.delete(setaSel); setaSel = null; view = 'setak'; render(); setakBetolt();
+  }
+  else if (act === 'setaRejt') { const s = setak.get(setaSel); if (!s) return; const {error} = await sb.from('setak').update({rejtett: !s.rejtett}).eq('id', s.id); if (!error) s.rejtett = !s.rejtett; renderSeta(); }
+  else if (act === 'setaUjMegse') { const volt = setaUj; setaUj = null; if (volt?.fix && ut?.ered) { view = 'ut'; render(); } else { view = 'setak'; render(); setakBetolt(); } }
+  else if (act === 'setaVissza1' && setaUj) { setaUj.wps.pop(); setaUtFrissit(); }
+  else if (act === 'setaMent') setaMent(b);
+  else if (act === 'riasztNyit') riasztNyit();
+  else if (act === 'riasztMutat') { const k = (riaszt.l || []).find(x => String(x.id) === b.dataset.id); if (k) map.fitBounds(L.latLng(k.lat, k.lng).toBounds(k.sugar_m * 2.4)); }
+  else if (act === 'riasztTorol') { const {error} = await sb.from('figyelt_kornyekek').delete().eq('id', +b.dataset.id); if (error) riaszt.hiba = hibaSzoveg(error); riasztBetolt(); }
+  else if (act === 'riasztSugar') { riaszt.sugar = +b.dataset.v; renderRiaszt(); }
+  else if (act === 'riasztMent') {
+    const c = map.getCenter(); if (!magyarE([c.lat, c.lng])) { riaszt.hiba = t('Csak Magyarországon belül lehet jelölni.'); return renderRiaszt(); }
+    b.disabled = true;
+    const nev = riaszt.nev.trim() || (await autoNev({t: 'pont', pts: [[c.lat, c.lng]], alap: t('Környék')})).slice(0, 80);
+    const {error} = await sb.from('figyelt_kornyekek').insert({nev, lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), sugar_m: riaszt.sugar});
+    riaszt.hiba = error ? hibaSzoveg(error) : ''; if (!error) riaszt.nev = '';
+    riasztBetolt();
+  }
   else if (act === 'idoSzuro') { idoSzuro = idoSzuro === b.dataset.v ? '' : b.dataset.v; szuroValtozott(); }
   else if (act === 'gyorsOk') gyorsMent(+b.dataset.i);
   else if (act === 'gyorsMegse') { gyors = null; draftLayer.clearLayers(); view = sel ? 'detail' : 'list'; render(); }
@@ -2516,7 +3082,9 @@ panel.addEventListener('click', async e => {
     if (error) { b.disabled = false; b.textContent = hibaSzoveg(error); return; }
     renderDetail();
   }
-  else if (act === 'pushIgen') { pushKerdes = false; b.disabled = true; await pushKapcsol(true); if (view === 'detail') renderDetail(); }
+  else if (act === 'pushIgen') { pushKerdes = false; b.disabled = true; await pushKapcsol(true); if (view === 'detail') renderDetail(); else if (view === 'riaszt') renderRiaszt(); }
+  else if (act === 'kvNyit') kerdoivNyit(+b.dataset.id);
+  else if (act === 'kvKesobb') { kvJelol(b.dataset.id, Date.now()); const h = $('kerdoivHely'); if (h) h.innerHTML = kerdoivKartya(); }
   else if (act === 'pushNem') { pushKerdes = false; try { localStorage.setItem('gordulo-push-kerdes', String(Date.now())); } catch (x) {} b.closest('.pushkerdes')?.remove(); }
   else if (act === 'mentNyit' && it && user) { const h = $('mentHely'); h.innerHTML = h.innerHTML ? '' : mentBox(it); }
   else if (act === 'ujLista' && it && user) {
@@ -2625,7 +3193,7 @@ panel.addEventListener('click', async e => {
 
 function render() {
   hashFrissit();
-  const adding = view === 'new' || view === 'gyors';
+  const adding = view === 'new' || view === 'gyors' || (view === 'setaUj' && !setaUj?.fix);
   if (view !== 'gyors') gyors = null;
   $('hint').classList.toggle('on', adding);
   $('map').classList.toggle('add', adding);
@@ -2661,6 +3229,16 @@ function render() {
   else if (view === 'top') renderTop();
   else if (view === 'kozel') renderKozel();
   else if (view === 'gyors') renderGyors();
+  else if (view === 'cimek') renderCimek();
+  else if (view === 'ajanlo') renderAjanlo();
+  else if (view === 'setak') renderSetak();
+  else if (view === 'seta') renderSeta();
+  else if (view === 'setaUj') renderSetaUj();
+  else if (view === 'riaszt') renderRiaszt();
+  else if (view === 'kerdoiv') renderKerdoiv();
+  if (view !== 'seta' && view !== 'setaUj') setaLayer.clearLayers();
+  if (view !== 'riaszt') riasztLayer.clearLayers();
+  if (view !== 'cimek' && cimUj) cimUj.terkep = false;
   szurosavRajz();
 }
 
@@ -2687,6 +3265,10 @@ $('menuTelefon').addEventListener('click', () => { view = 'telefon'; render(); p
 $('menuBeall').addEventListener('click', () => { view = 'beall'; render(); panel.scrollTop = 0; });
 $('menuTop').addEventListener('click', () => { view = 'top'; render(); panel.scrollTop = 0; });
 $('menuGyors').addEventListener('click', () => { if (!nav) gyorsNyit(); });
+$('menuAjanlo').addEventListener('click', () => { if (!nav) ajanloNyit(); });
+$('menuSetak').addEventListener('click', () => { if (nav) return; view = 'setak'; render(); panel.scrollTop = 0; setakBetolt(); });
+$('menuHaza').addEventListener('click', () => { if (!nav) hazaUt(); });
+$('menuRiaszt').addEventListener('click', () => { if (!nav) riasztNyit(); });
 $('menuKozel').addEventListener('click', () => { view = 'kozel'; kozel.lista = []; render(); panel.scrollTop = 0; kozelKeres(); });
 $('menuVissza').addEventListener('click', () => { view = 'vissza'; vjKuldve = false; render(); panel.scrollTop = 0; });
 
@@ -2731,7 +3313,7 @@ addEventListener('resize', lapMeret);
   hashMegnyit();
   terkepAllapot();
   let bemutatva = true; try { bemutatva = !!localStorage.getItem('gordulo-bemutato'); } catch (e) {}
-  if (!inditoKezel() && !bemutatva && !/^#[jo]=/.test(location.hash)) bemutatoNyit();
+  if (!inditoKezel() && !bemutatva && !/^#[jos]=/.test(location.hash)) bemutatoNyit();
 })();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

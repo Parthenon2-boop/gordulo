@@ -425,3 +425,49 @@ html:not(.sotet) .leaflet-tile-pane{filter:saturate(.6) brightness(1.03) contras
   aside .filters,aside .bevezeto{display:none}
   aside.nagy h2{margin-top:4px}
 }
+
+/* 2026-12-07: babakocsi-profil, kedvenc címek, ajánló, séták, riasztás */
+.menupont.ajanlo::before{content:"✨"}.menupont.setak::before{content:"🚶"}.menupont.haza::before{content:"🏠"}.menupont.riaszt::before{content:"🔔"}
+.kocsisel{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.kocsisel button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:72px;padding:8px 4px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font-weight:700;font-size:13.5px;line-height:1.2;text-align:center}
+.kocsisel button span{font-size:24px;line-height:1}
+.kocsisel button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--bg))}
+.cimlista li{list-style:none}
+.cimsor{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.cimsor>span:nth-child(2){flex:1;display:flex;flex-direction:column;min-width:0}
+.cimsor small{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cimikon{font-size:24px}
+.cimsor .btn{min-height:38px;padding:0 12px}
+.ajgomb{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin:0 0 12px;padding:12px 16px;border-radius:16px;border:0;background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#7b3fe4));color:var(--accink);font-weight:800;font-size:17px;text-align:left;box-shadow:0 3px 12px color-mix(in srgb,var(--acc) 30%,transparent)}
+.ajgomb small{font-weight:600;font-size:13px;opacity:.9}
+.ajkartya{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:12px;background:var(--bg)}
+.ajfej{display:flex;align-items:center;gap:12px}
+.ajfej>div{display:flex;flex-direction:column;min-width:0}
+.ajfej b{font-size:17px}.ajfej small{color:var(--mute)}
+.ajszam{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--acc);color:var(--accink);font-weight:800}
+.ajkartya .chips{margin-top:8px}
+.setajel span{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#7b3fe4;color:#fff;font-size:12px;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+.setajel.vege span{background:#fff;font-size:13px}
+
+/* kérdőív */
+.kvkartya{margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,#7b3fe4 10%,var(--bg));border:1px solid color-mix(in srgb,#7b3fe4 40%,var(--line))}
+.kvkartya p{margin:4px 0 0}.kvkartya .row{margin-top:8px}
+.kvhalad{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:4px 0 8px}.kvhalad i{display:block;height:100%;background:var(--acc);transition:width .25s}
+.kvq{border:1px solid var(--line);border-radius:16px;padding:12px 14px 14px;margin:12px 0 0;min-width:0}
+.kvq.hiba{border-color:var(--r);box-shadow:0 0 0 2px color-mix(in srgb,var(--r) 25%,transparent)}
+.kvq legend{display:flex;gap:8px;align-items:flex-start;font-weight:800;font-size:16.5px;padding:0 4px;line-height:1.35}
+.kvszam{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acc);color:var(--accink);font-size:13px;margin-top:1px}
+.kvkot{color:var(--r)}
+.kvopc{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 8px;margin:2px 0;border-radius:10px;cursor:pointer}
+.kvopc:has(input:checked){background:color-mix(in srgb,var(--acc) 10%,var(--bg))}
+.kvopc input[type=radio],.kvopc input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--acc)}
+.kvegyeb{flex:1;min-width:0;min-height:36px!important;padding:4px 10px!important}
+.kvskala{display:flex;gap:4px}.kvskala label{cursor:pointer}.kvskala input{position:absolute;opacity:0;width:1px;height:1px}
+.kvskala span{display:grid;place-items:center;width:48px;height:48px;font-size:32px;color:#f5b301}
+.kvskala input:focus-visible+span{outline:2px solid var(--acc);border-radius:10px}
+.kvskalacim{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute)}
+.kvin{flex:1}.kvin input{position:absolute;opacity:0;width:1px;height:1px}
+.kvin span{display:grid;place-items:center;min-height:44px;font-weight:700;cursor:pointer}
+.kvin input:checked+span{background:var(--acc);color:var(--accink)}
+.kvin input:focus-visible+span{outline:2px solid var(--acc)}
+.kvq textarea{width:100%}

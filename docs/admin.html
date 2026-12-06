@@ -55,6 +55,17 @@ textarea{resize:vertical;line-height:1.5}
 .csek input{width:20px;height:20px}
 .jelv{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:10px;background:var(--r);color:#fff;font-size:12px;line-height:20px;text-align:center}
 .valaszt{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.kvkerdes{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px;background:var(--bg)}
+.kvtipus{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}
+.kvtipus button{border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:5px 12px;font-size:14px;cursor:pointer;color:var(--ink)}
+.kvtipus button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.kvopciok input{flex:1}
+.kvelo{margin-top:14px;padding:16px;border-radius:14px;background:var(--soft)}
+.kvered{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:12px}
+.kvsav{display:grid;grid-template-columns:minmax(120px,38%) 1fr 40px 44px;gap:8px;align-items:center;margin-top:6px;font-size:15px}
+.kvsav>div{height:14px;border-radius:7px;background:var(--soft);overflow:hidden}.kvsav i{display:block;height:100%;background:var(--acc);border-radius:7px}
+.kvsav b{text-align:right}.kvsav small{color:var(--mute)}
+.kvszoveg{max-height:320px;overflow:auto;margin:8px 0 0;padding-left:20px}.kvszoveg li{margin:4px 0}
 .ket{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 @media (max-width:600px){.ket{grid-template-columns:1fr}}
 </style>
@@ -75,7 +86,8 @@ textarea{resize:vertical;line-height:1.5}
 <script src="admin-felhasznalok.js?v=2"></script>
 <script src="admin-rendelesek.js?v=3"></script>
 <script src="admin-visszajelzesek.js?v=1"></script>
-<script src="admin-kozosseg.js?v=1"></script>
+<script src="admin-kozosseg.js?v=2"></script>
+<script src="admin-kerdoiv.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
 const tart = $('tart');
@@ -147,13 +159,13 @@ function belepo() {
 
 function foOldal() {
   const f = (k, s) => `<button type="button" role="tab" data-ful="${k}" aria-selected="${ful === k}">${s}</button>`;
-  tart.innerHTML = `<div class="fulek" role="tablist">${f('jelolesek', '📍 Jelölések')}${f('felhasznalok', '👥 Felhasználók')}${f('aktivitas', '📈 Aktivitás')}${f('visszajelzesek', '💬 Visszajelzések')}${f('hirek', '📰 Hírek')}${f('termekek', '🛍️ Termékek')}${f('rendelesek', '🧾 Rendelések')}${f('kepek', '🖼️ Képtár')}${f('ertesites', '🔔 Értesítés')}${f('kihivas', '🏁 Kihívás')}${f('elemzes', '📊 Elemzések')}${f('naplo', '📜 Napló')}</div><div id="tartalom"></div>`;
+  tart.innerHTML = `<div class="fulek" role="tablist">${f('jelolesek', '📍 Jelölések')}${f('felhasznalok', '👥 Felhasználók')}${f('aktivitas', '📈 Aktivitás')}${f('visszajelzesek', '💬 Visszajelzések')}${f('hirek', '📰 Hírek')}${f('termekek', '🛍️ Termékek')}${f('rendelesek', '🧾 Rendelések')}${f('kepek', '🖼️ Képtár')}${f('ertesites', '🔔 Értesítés')}${f('kihivas', '🏁 Kihívás')}${f('kerdoiv', '📋 Kérdőívek')}${f('elemzes', '📊 Elemzések')}${f('naplo', '📜 Napló')}</div><div id="tartalom"></div>`;
   tart.querySelector('.fulek').onclick = e => {
     const b = e.target.closest('[data-ful]'); if (!b || !elvet()) return;
     piszkos = false; ful = b.dataset.ful; foOldal();
   };
   fulJelvenyek();
-  ({jelolesek: jelolesLista, felhasznalok, aktivitas, rendelesek, visszajelzesek, hirek: hirLista, termekek: termekLista, kepek: keptar, ertesites: () => { const e = ertElo; ertElo = null; ertesites(e); }, kihivas: kihivasokAdmin, elemzes, naplo})[ful]();
+  ({jelolesek: jelolesLista, felhasznalok, aktivitas, rendelesek, visszajelzesek, hirek: hirLista, termekek: termekLista, kepek: keptar, ertesites: () => { const e = ertElo; ertElo = null; ertesites(e); }, kihivas: kihivasokAdmin, kerdoiv: kerdoivekAdmin, elemzes, naplo})[ful]();
 }
 const $t = () => $('tartalom');
 // piros szám a füleken: nyitott jelentések, megválaszolatlan visszajelzések, feladásra váró rendelések
@@ -526,7 +538,9 @@ async function ertesites(elo) {
       ${(naplo.data || []).length ? naplo.data.map(n => `<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:14px"><b>${tEsc(n.cim)}</b> <span class="mute">· ${datum(n.letrehozva)} · ${n.kuldve} eszköz${n.sikertelen ? `, ${n.sikertelen} sikertelen` : ''}</span><div class="mute">${tEsc(n.szoveg)}</div></div>`).join('')
         : `<p class="mute" style="font-size:14px">${naplo.error ? 'A napló táblája még nincs létrehozva (2026-12-05_korlevel.sql).' : 'Még nem küldtél körlevelet.'}</p>`}
     </div></div>`;
-  if (elo?.url) { const o = [...$('eUrl').options].find(x => x.value === elo.url); if (o) $('eUrl').value = elo.url; }
+  if (elo?.url) { if (![...$('eUrl').options].some(x => x.value === elo.url)) $('eUrl').add(new Option(elo.urlNev || elo.url, elo.url), 0); $('eUrl').value = elo.url; }
+  // kitölthető kérdőívek is választhatók
+  tsb.from('kerdoivek').select('id, cim').eq('allapot', 'aktiv').then(({data}) => { const s = $('eUrl'); if (s) for (const k of data || []) if (![...s.options].some(o => o.value === './?m=kerdoiv&k=' + k.id)) s.add(new Option('📋 Kérdőív: ' + k.cim, './?m=kerdoiv&k=' + k.id)); });
   const frissit = () => { $('pCim').textContent = $('eCim').value || 'Cím'; $('pSzoveg').textContent = $('eSzoveg').value || 'Szöveg'; $('eDb').textContent = $('eSzoveg').value.length; };
   frissit(); $('eCim').oninput = $('eSzoveg').oninput = frissit;
   let osszes = null;
