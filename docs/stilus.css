@@ -508,3 +508,4 @@ html:not(.sotet) .leaflet-tile-pane{filter:saturate(.6) brightness(1.03) contras
 .btn.hosszu{white-space:normal;max-width:100%;height:auto;padding:10px 16px;line-height:1.3;text-align:left}
 .menupont.bolt::before{content:"🛍️"}
 .menupont[hidden]{display:none}
+.menupont.partnerek::before{content:"⭐"}

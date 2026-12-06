@@ -3,6 +3,7 @@
 	<url><loc>https://gordulunk.hu/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
 	<url><loc>https://gordulunk.hu/hirek.html</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
 	<url><loc>https://gordulunk.hu/bolt.html</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
+	<url><loc>https://gordulunk.hu/partner.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
 	<url><loc>https://gordulunk.hu/adatvedelem.html</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
 	<!-- hirek -->
 	<!-- /hirek -->

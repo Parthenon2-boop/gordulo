@@ -2013,7 +2013,7 @@ function feliratok() {
   $('menuBeall').textContent = t('Beállítások');
   $('menuVissza').textContent = t('Visszajelzés');
   $('menuHirek').textContent = t('Hírek');
-  $('menuBolt').textContent = t('Bolt');
+  $('menuBolt').textContent = t('Bolt'); $('menuPartner').textContent = t('Partnereknek');
   $('menuTop').textContent = t('Toplista');
   $('menuKozel').textContent = t('A közelemben');
   $('menuGyors').textContent = t('Akadály jelzése');
@@ -3416,8 +3416,8 @@ function partnerMegnez(it) {
 }
 function partnerSor(it) {
   if (it.helyi) return '';
-  if (user && partnerSajat.has(it.id)) return `<div class="row"><button type="button" class="btn" data-act="pSzerk">⭐ ${t('Partner-adatlap szerkesztése')}</button><button type="button" class="btn" data-act="pProgram">📅 ${t('Program hozzáadása')}</button></div>`;
-  if (!it.partner && ['csaladbarat', 'pelenkazo', 'szoptato', 'jatszoter'].includes(it.tipus)) return `<div class="partnerhivo"><p class="small">🏪 ${t('Ez a te üzleted, intézményed?')}</p><button type="button" class="btn" data-act="pIgeny">⭐ ${t('Legyél Bababarát partner!')}</button></div>`;
+  if (user && partnerSajat.has(it.id)) return `<div class="row"><button type="button" class="btn" data-act="pSzerk">⭐ ${t('Partner-adatlap szerkesztése')}</button><button type="button" class="btn" data-act="pProgram">📅 ${t('Program hozzáadása')}</button><a class="btn" href="partner.html#fiok">🔑 ${t('Partnerfiókom')}</a></div>`;
+  if (!it.partner && ['csaladbarat', 'pelenkazo', 'szoptato', 'jatszoter'].includes(it.tipus)) return `<div class="partnerhivo"><p class="small">🏪 ${t('Ez a te üzleted, intézményed?')}</p><div class="row"><button type="button" class="btn" data-act="pIgeny">⭐ ${t('Legyél Bababarát partner!')}</button><a class="btn" href="partner.html">${t('Részletek')}</a></div></div>`;
   return '';
 }
 // programok ezen a helyen (partner)

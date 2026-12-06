@@ -55,3 +55,64 @@ h1{font-size:34px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
 dialog.nagykep{border:0;padding:0;background:transparent;max-width:95vw;max-height:95vh}
 dialog.nagykep::backdrop{background:rgba(0,0,0,.8)}
 dialog.nagykep img{max-width:95vw;max-height:95vh;display:block;border-radius:8px}
+/* partneroldal (partner.html) */
+.partner-o h2{font-size:26px;line-height:1.2;margin:44px 0 14px;letter-spacing:-.01em}
+.partner-o .sor{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn.nagy{min-height:50px;padding:0 22px;font-size:18px;border-radius:25px}
+.phero{padding:36px 28px;border-radius:24px;background:linear-gradient(135deg,color-mix(in srgb,#f5b301 22%,var(--bg)),color-mix(in srgb,var(--acc) 14%,var(--bg)));margin-top:6px}
+.phero h1{font-size:clamp(28px,5vw,42px);max-width:18em}
+.pfelirat{margin:0 0 6px;font-weight:800;color:color-mix(in srgb,#b07d00 80%,var(--ink))}
+.plead{font-size:19px;max-width:38em;margin:0 0 20px}
+.pelony{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.pelony>div{padding:16px;border:1px solid var(--line);border-radius:16px}
+.pelony span{font-size:28px;line-height:1}
+.pelony h3{margin:8px 0 4px;font-size:18px}.pelony p{margin:0;color:var(--mute);font-size:15px}
+.plepes{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;counter-reset:l}
+.plepes li{counter-increment:l;padding:16px;border-radius:16px;background:var(--soft);display:flex;flex-direction:column;gap:2px}
+.plepes li::before{content:counter(l);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--acc);color:var(--accink);font-weight:800;margin-bottom:6px}
+.plepes span{color:var(--mute);font-size:15px}
+.pfiok{margin-top:48px;padding-top:8px;border-top:1px solid var(--line);scroll-margin-top:12px}
+.pfej{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.pfej h2{margin:12px 0 0}.pfej p{margin:2px 0 14px}
+.pcim{font-size:20px;margin:30px 0 10px;scroll-margin-top:12px}
+.pdoboz{padding:18px;border:1px solid var(--line);border-radius:16px;max-width:680px}
+.pdoboz p{margin:0 0 6px}
+.pbelep h2{margin-top:0}
+.phely{padding:18px;border:1px solid color-mix(in srgb,#f5b301 45%,var(--line));border-radius:18px;margin-bottom:16px;background:color-mix(in srgb,#f5b301 6%,var(--bg));scroll-margin-top:12px}
+.phfej{display:flex;gap:14px;align-items:center}
+.phnev h3{margin:0;font-size:21px;line-height:1.2}.phnev p{margin:2px 0 0}
+.plogo{width:60px;height:60px;object-fit:contain;border-radius:12px;background:#fff;border:1px solid var(--line);flex:none}
+.plogo.ures{display:grid;place-items:center;font-size:30px;background:var(--soft)}
+.cimke.arany{color:#8a6100;background:color-mix(in srgb,#f5b301 25%,var(--bg))}
+:root[data-tema=sotet] .cimke.arany{color:#ffd36b}
+@media (prefers-color-scheme:dark){:root:not([data-tema=vilagos]) .cimke.arany{color:#ffd36b}}
+.pstat{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:14px 0 6px}
+.pszam{font-size:28px;line-height:1}
+.psav{display:flex;align-items:flex-end;gap:2px;height:40px;flex:1;min-width:180px;max-width:360px}
+.psav i{flex:1;background:var(--acc);border-radius:2px 2px 0 0;opacity:.85}.psav i.nulla{background:var(--line);opacity:1}
+.pkis{font-size:15px}
+.purlap{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);max-width:680px}
+.partner-o label.f,.partner-o legend.f{display:block;font-weight:700;font-size:15px;margin:14px 0 4px;padding:0}
+.partner-o input[type=text],.partner-o input[type=email],.partner-o input[type=password],.partner-o input[type=url],.partner-o input[type=tel],.partner-o input[type=search],.partner-o input[type=date],.partner-o input[type=time],.partner-o select,.partner-o textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.partner-o textarea{resize:vertical}
+.partner-o .ket,.partner-o .ket3{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.partner-o .ket3{grid-template-columns:1.4fr 1fr 1fr}
+@media (max-width:520px){.partner-o .ket,.partner-o .ket3{grid-template-columns:1fr}}
+.nyszerk{border:0;padding:0;margin:0}
+.nysor{display:grid;grid-template-columns:130px 1fr auto 1fr;gap:8px;align-items:center;margin-bottom:6px}
+.nysor label{display:flex;gap:6px;align-items:center;font-size:15px}
+.nysor input[type=checkbox]{width:18px;height:18px}
+.nysor input:disabled{opacity:.4}
+.uzi{color:var(--r);font-weight:700;min-height:1.2em;margin:10px 0 4px;font-size:15px}
+.plista{list-style:none;padding:0;margin:8px 0}
+.plista li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.plista li>div{flex:1;min-width:160px}
+.plista .pik{font-size:22px;width:28px;text-align:center}
+.partner-o .seg{display:inline-flex;border:1px solid var(--line);border-radius:22px;padding:3px;margin:8px 0 4px}
+.partner-o .seg button{border:0;background:none;padding:6px 16px;border-radius:18px;font-weight:700;cursor:pointer}
+.partner-o .seg button[aria-pressed=true]{background:var(--acc);color:var(--accink)}
+.partner-o .box{padding:10px 14px;border-radius:12px;background:var(--soft)}
+.partner-o .link{border:0;background:none;color:var(--acc);text-decoration:underline;cursor:pointer;padding:4px}
+.plab{margin-top:40px}
+.ptoast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;padding:10px 18px;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:10;max-width:92vw}
+.ptoast .btn{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 40%,transparent)}
+.ptoast[hidden]{display:none}
+.plogo.ures{display:flex;align-items:center;justify-content:center;line-height:1;font-size:28px}
