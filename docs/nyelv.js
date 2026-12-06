@@ -935,6 +935,7 @@ const FORD = {
 'Add meg a nevet és az elérhetőséget.': ['Enter the name and contact.', 'Gib Namen und Kontakt an.', 'Indiquez le nom et le contact.', '请填写名称和联系方式。'],
 'Ezt a helyet már igényelted, hamarosan jelentkezünk.': ['You already requested this place; we’ll be in touch soon.', 'Du hast diesen Ort schon angefragt; wir melden uns bald.', 'Vous avez déjà fait la demande ; nous revenons vers vous.', '你已申请过此地点，我们会尽快联系。'],
 'Köszönjük! Hamarosan jelentkezünk.': ['Thank you! We’ll be in touch soon.', 'Danke! Wir melden uns bald.', 'Merci ! Nous revenons vers vous bientôt.', '谢谢！我们会尽快联系。'],
+'Bolt': ['Shop', 'Shop', 'Boutique', '商店'],
 };
 
 function t(s, ...a) {

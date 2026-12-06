@@ -1992,6 +1992,7 @@ function feliratok() {
   $('menuBeall').textContent = t('Beállítások');
   $('menuVissza').textContent = t('Visszajelzés');
   $('menuHirek').textContent = t('Hírek');
+  $('menuBolt').textContent = t('Bolt');
   $('menuTop').textContent = t('Toplista');
   $('menuKozel').textContent = t('A közelemben');
   $('menuGyors').textContent = t('Akadály jelzése');
@@ -3951,6 +3952,9 @@ $('menuLista').addEventListener('click', () => {
   render(); panel.scrollTop = 0;
 });
 $('menuTelefon').addEventListener('click', () => { view = 'telefon'; render(); panel.scrollTop = 0; });
+// a Bolt menüpont csak akkor látszik, ha van megjelent termék
+sb.from('termekek').select('id', {count: 'exact', head: true}).eq('megjelent', true)
+  .then(({count}) => { if (count) $('menuBolt').hidden = false; }, () => {});
 $('menuBeall').addEventListener('click', () => { view = 'beall'; render(); panel.scrollTop = 0; });
 $('menuTop').addEventListener('click', () => { view = 'top'; render(); panel.scrollTop = 0; });
 $('menuGyors').addEventListener('click', () => { if (!nav) gyorsNyit(); });
