@@ -88,6 +88,7 @@ textarea{resize:vertical;line-height:1.5}
 <script src="admin-visszajelzesek.js?v=1"></script>
 <script src="admin-kozosseg.js?v=2"></script>
 <script src="admin-kerdoiv.js?v=1"></script>
+<script src="admin-program.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
 const tart = $('tart');
@@ -159,23 +160,24 @@ function belepo() {
 
 function foOldal() {
   const f = (k, s) => `<button type="button" role="tab" data-ful="${k}" aria-selected="${ful === k}">${s}</button>`;
-  tart.innerHTML = `<div class="fulek" role="tablist">${f('jelolesek', '📍 Jelölések')}${f('felhasznalok', '👥 Felhasználók')}${f('aktivitas', '📈 Aktivitás')}${f('visszajelzesek', '💬 Visszajelzések')}${f('hirek', '📰 Hírek')}${f('termekek', '🛍️ Termékek')}${f('rendelesek', '🧾 Rendelések')}${f('kepek', '🖼️ Képtár')}${f('ertesites', '🔔 Értesítés')}${f('kihivas', '🏁 Kihívás')}${f('kerdoiv', '📋 Kérdőívek')}${f('elemzes', '📊 Elemzések')}${f('naplo', '📜 Napló')}</div><div id="tartalom"></div>`;
+  tart.innerHTML = `<div class="fulek" role="tablist">${f('jelolesek', '📍 Jelölések')}${f('felhasznalok', '👥 Felhasználók')}${f('aktivitas', '📈 Aktivitás')}${f('visszajelzesek', '💬 Visszajelzések')}${f('hirek', '📰 Hírek')}${f('termekek', '🛍️ Termékek')}${f('rendelesek', '🧾 Rendelések')}${f('kepek', '🖼️ Képtár')}${f('ertesites', '🔔 Értesítés')}${f('kihivas', '🏁 Kihívás')}${f('kerdoiv', '📋 Kérdőívek')}${f('programok', '📅 Programok')}${f('partnerek', '⭐ Partnerek')}${f('elemzes', '📊 Elemzések')}${f('naplo', '📜 Napló')}</div><div id="tartalom"></div>`;
   tart.querySelector('.fulek').onclick = e => {
     const b = e.target.closest('[data-ful]'); if (!b || !elvet()) return;
     piszkos = false; ful = b.dataset.ful; foOldal();
   };
   fulJelvenyek();
-  ({jelolesek: jelolesLista, felhasznalok, aktivitas, rendelesek, visszajelzesek, hirek: hirLista, termekek: termekLista, kepek: keptar, ertesites: () => { const e = ertElo; ertElo = null; ertesites(e); }, kihivas: kihivasokAdmin, kerdoiv: kerdoivekAdmin, elemzes, naplo})[ful]();
+  ({jelolesek: jelolesLista, felhasznalok, aktivitas, rendelesek, visszajelzesek, hirek: hirLista, termekek: termekLista, kepek: keptar, ertesites: () => { const e = ertElo; ertElo = null; ertesites(e); }, kihivas: kihivasokAdmin, kerdoiv: kerdoivekAdmin, programok: programokAdmin, partnerek: partnerekAdmin, elemzes, naplo})[ful]();
 }
 const $t = () => $('tartalom');
 // piros szám a füleken: nyitott jelentések, megválaszolatlan visszajelzések, feladásra váró rendelések
 async function fulJelvenyek() {
   const db = async (tabla, szuro) => { const {count, error} = await szuro(tsb.from(tabla).select('id', {count: 'exact', head: true})); return error ? 0 : count || 0; };
-  const [j, v, r] = await Promise.all([db('jelentesek', q => q.eq('lezarva', false)), db('visszajelzesek', q => q.eq('kesz', false)), db('rendelesek', q => q.eq('allapot', 'uj'))]);
-  for (const [k, n] of [['jelolesek', j], ['visszajelzesek', v], ['rendelesek', r]]) {
+  const [j, v, r, pr, pa] = await Promise.all([db('jelentesek', q => q.eq('lezarva', false)), db('visszajelzesek', q => q.eq('kesz', false)), db('rendelesek', q => q.eq('allapot', 'uj')),
+    db('esemenyek', q => q.eq('allapot', 'fuggo')), db('partner_igenyek', q => q.eq('allapot', 'fuggo'))]);
+  for (const [k, n] of [['jelolesek', j], ['visszajelzesek', v], ['rendelesek', r], ['programok', pr], ['partnerek', pa]]) {
     const g = tart.querySelector(`[data-ful="${k}"]`); if (!g) continue;
     g.querySelector('.jelv')?.remove();
-    if (n) g.insertAdjacentHTML('beforeend', `<span class="jelv" title="${k === 'jelolesek' ? 'nyitott jelentés' : k === 'visszajelzesek' ? 'nyitott visszajelzés' : 'feladásra váró rendelés'}">${n}</span>`);
+    if (n) g.insertAdjacentHTML('beforeend', `<span class="jelv" title="${({jelolesek: 'nyitott jelentés', visszajelzesek: 'nyitott visszajelzés', rendelesek: 'feladásra váró rendelés', programok: 'jóváhagyásra váró program', partnerek: 'új partner-igény'})[k]}">${n}</span>`);
   }
 }
 setInterval(() => { if (!document.hidden && $('tartalom')) fulJelvenyek(); }, 60e3);

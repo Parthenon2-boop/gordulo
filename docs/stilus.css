@@ -471,3 +471,35 @@ html:not(.sotet) .leaflet-tile-pane{filter:saturate(.6) brightness(1.03) contras
 .kvin input:checked+span{background:var(--acc);color:var(--accink)}
 .kvin input:focus-visible+span{outline:2px solid var(--acc)}
 .kvq textarea{width:100%}
+
+/* 2026-12-08: felugró, lift, navigációs figyelmeztetés, szintek, család, programok, partner */
+.felugro{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translate(-50%,40px);opacity:0;pointer-events:none;z-index:3000;max-width:min(92vw,440px);padding:12px 18px;border-radius:16px;background:#1b1f3b;color:#fff;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.3);transition:.25s;text-align:center}
+.felugro.on{opacity:1;transform:translate(-50%,0)}
+.szintfel{font-size:22px;margin-right:6px}
+.menupont.program::before{content:"📅"}.menupont.csalad::before{content:"👪"}
+.liftdoboz{margin:10px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pin.liftr::after,.pin.liftg::after{position:absolute;top:-4px;right:-6px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;color:#fff;font-size:11px;font-weight:900;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.pin.liftr::after{content:"✕";background:var(--r)}.pin.liftg::after{content:"✓";background:var(--g)}
+.navfigy{background:color-mix(in srgb,#f5b301 22%,var(--bg))!important;font-weight:700}
+.navlift{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin:6px 0;border-radius:12px;background:color-mix(in srgb,var(--acc) 12%,var(--bg))}
+.navlift button{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:700}
+.navlift button[data-n=liftX]{margin-left:auto;padding:0 10px}
+.szintkartya{display:flex;gap:12px;align-items:center;margin:10px 0;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--acc) 9%,var(--bg));border:1px solid color-mix(in srgb,var(--acc) 30%,var(--line))}
+.szintkartya>div{flex:1;min-width:0;display:flex;flex-direction:column}.szintkartya small{color:var(--mute)}
+.szintikon{font-size:34px}
+.szintsav{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}.szintsav i{display:block;height:100%;background:var(--acc);border-radius:4px;transition:width .3s}
+.cstagok{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 12px}
+.cstag{display:flex;flex-direction:column;align-items:center;gap:4px;width:72px;text-align:center}.cstag small{font-size:12.5px;line-height:1.2}
+.cskod{font-size:20px;letter-spacing:.18em;padding:2px 8px;border-radius:8px;background:var(--bg);border:1px dashed var(--line)}
+.proglista .progik{font-style:normal;font-size:20px;width:26px;text-align:center}
+.progjel span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#7b3fe4;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.35);font-size:16px}
+.progjel.on span{transform:scale(1.25);background:var(--acc)}
+.progido{font-size:17px;margin:4px 0}
+.ket3{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:0 10px}
+.ket{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.nyszerk{display:flex;flex-direction:column;gap:4px}
+.nysor{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center}
+.nysor label{display:flex;gap:8px;align-items:center;font-weight:600}.nysor input[type=checkbox]{width:20px;height:20px}
+.nysor input[type=time]{min-height:38px;padding:2px 6px}
+.plogo{width:64px;height:64px;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:#fff}
+.partnerhivo{margin:4px 0 8px}

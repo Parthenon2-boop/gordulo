@@ -4,9 +4,9 @@
 //   régebbit a hálózatról frissítjük, net nélkül a régit adjuk. Előre letölteni az OSM csempeszerver szabályai miatt nem szabad.
 // - feltöltött fotók: amit már megnéztél, eltesszük (legfeljebb FOTO_MAX darabot)
 // - az adatbázist nem itt, hanem az app.js tárolja (IndexedDB)
-const CACHE = 'gordulo-v43';
+const CACHE = 'gordulo-v44';
 const CSEMPE = 'gordulo-csempek', FOTO = 'gordulo-fotok', TERKEP = 'gordulo-terkep';   // TERKEP: a letöltött offline térképek (app.js tölti le)
-const CSEMPE_MAX = 4000, FOTO_MAX = 300, CSEMPE_FRISS = 7 * 86400e3;
+const CSEMPE_MAX = 4000, FOTO_MAX = 1500, CSEMPE_FRISS = 7 * 86400e3;
 const SHELL = ['./', 'index.html', 'stilus.css', 'app.js', 'nyelv.js', 'avatar.js', 'hatar.js', 'uthalo.js', 'tomeg.js', 'bkk/halozat.json', 'manifest.webmanifest', 'ikon.svg', 'ikon-192.png', 'ikon-512.png', 'adatvedelem.html',
   'lib/leaflet/leaflet.js', 'lib/leaflet/leaflet.css', 'lib/leaflet/images/layers.png', 'lib/leaflet/images/layers-2x.png', 'lib/leaflet/images/marker-icon.png', 'lib/leaflet/images/marker-icon-2x.png', 'lib/leaflet/images/marker-shadow.png',
   'lib/supabase.js', 'lib/protomaps-leaflet.js', 'osm/helyek.json', 'lib/betu/nunito.css', 'lib/betu/nunito-latin.woff2', 'lib/betu/nunito-latin-ext.woff2'];

@@ -49,7 +49,7 @@ async function elemzes() {
 }
 
 /* ---------- Moderátor-napló és szűrőszavak ---------- */
-const NAPLO_NEV = {jelolesek: '📍 Jelölés', hozzaszolasok: '💬 Hozzászólás', jelentesek: '🚩 Jelentés', bejegyzesek: '📰 Hír', termekek: '🛍️ Termék', rendelesek: '🧾 Rendelés', kihivasok: '🏁 Kihívás', kerdoivek: '📋 Kérdőív', setak: '🚶 Séta', profiles: '👤 Felhasználó'};
+const NAPLO_NEV = {jelolesek: '📍 Jelölés', hozzaszolasok: '💬 Hozzászólás', jelentesek: '🚩 Jelentés', bejegyzesek: '📰 Hír', termekek: '🛍️ Termék', rendelesek: '🧾 Rendelés', kihivasok: '🏁 Kihívás', kerdoivek: '📋 Kérdőív', esemenyek: '📅 Program', partner_igenyek: '⭐ Partner-igény', setak: '🚶 Séta', profiles: '👤 Felhasználó'};
 const nSzur = {ki: ''};
 function naploReszlet(r) {
   if (!r) return '';

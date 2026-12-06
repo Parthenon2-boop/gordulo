@@ -15,18 +15,18 @@ function szerverKulcs(): string {
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, szerverKulcs(), {auth: {persistSession: false, autoRefreshToken: false}});
 webpush.setVapidDetails('https://gordulunk.hu', Deno.env.get('VAPID_PUBLIC')!, Deno.env.get('VAPID_PRIVATE')!);
 
-type Fajta = 'hsz' | 'marnem' | 'valasz' | 'kornyek' | 'seta';
+type Fajta = 'hsz' | 'marnem' | 'valasz' | 'kornyek' | 'seta' | 'program';
 const SZOVEG: Record<string, Record<Fajta | 'cim', string>> = {
   hu: {cim: 'Gördülünk', hsz: 'Új hozzászólás a jelölésednél: {0}', marnem: 'Valaki jelezte, hogy már nem így van: {0}', valasz: 'Új hozzászólás ott, ahová te is írtál: {0}',
-       kornyek: '⚠️ Új akadály a figyelt környékeden ({1}): {0}', seta: '⚠️ Új akadály a sétád mentén ({1}): {0}'},
+       program: '⏰ 2 órán belül kezdődik: {0} ({1})', kornyek: '⚠️ Új akadály a figyelt környékeden ({1}): {0}', seta: '⚠️ Új akadály a sétád mentén ({1}): {0}'},
   en: {cim: 'Gördülünk', hsz: 'New comment on your marker: {0}', marnem: 'Someone reported it is no longer like this: {0}', valasz: 'New comment where you also commented: {0}',
-       kornyek: '⚠️ New obstacle in your watched area ({1}): {0}', seta: '⚠️ New obstacle along your walk ({1}): {0}'},
+       program: '⏰ Starting within 2 hours: {0} ({1})', kornyek: '⚠️ New obstacle in your watched area ({1}): {0}', seta: '⚠️ New obstacle along your walk ({1}): {0}'},
   de: {cim: 'Gördülünk', hsz: 'Neuer Kommentar zu deiner Markierung: {0}', marnem: 'Jemand meldet, dass es nicht mehr so ist: {0}', valasz: 'Neuer Kommentar, wo du auch kommentiert hast: {0}',
-       kornyek: '⚠️ Neues Hindernis in deiner beobachteten Gegend ({1}): {0}', seta: '⚠️ Neues Hindernis an deinem Spaziergang ({1}): {0}'},
+       program: '⏰ Beginnt in weniger als 2 Stunden: {0} ({1})', kornyek: '⚠️ Neues Hindernis in deiner beobachteten Gegend ({1}): {0}', seta: '⚠️ Neues Hindernis an deinem Spaziergang ({1}): {0}'},
   fr: {cim: 'Gördülünk', hsz: 'Nouveau commentaire sur votre repère : {0}', marnem: 'Quelqu’un signale que ce n’est plus le cas : {0}', valasz: 'Nouveau commentaire là où vous avez commenté : {0}',
-       kornyek: '⚠️ Nouvel obstacle dans votre zone suivie ({1}) : {0}', seta: '⚠️ Nouvel obstacle le long de votre promenade ({1}) : {0}'},
+       program: '⏰ Commence dans moins de 2 heures : {0} ({1})', kornyek: '⚠️ Nouvel obstacle dans votre zone suivie ({1}) : {0}', seta: '⚠️ Nouvel obstacle le long de votre promenade ({1}) : {0}'},
   zh: {cim: 'Gördülünk', hsz: '你的标记有新评论：{0}', marnem: '有人反映情况已经改变：{0}', valasz: '你评论过的地方有新评论：{0}',
-       kornyek: '⚠️ 你关注的区域（{1}）有新障碍：{0}', seta: '⚠️ 你的散步路线（{1}）旁有新障碍：{0}'},
+       program: '⏰ 2小时内开始：{0}（{1}）', kornyek: '⚠️ 你关注的区域（{1}）有新障碍：{0}', seta: '⚠️ 你的散步路线（{1}）旁有新障碍：{0}'},
 };
 
 // távolság méterben (kis távolságokra elég pontos)
@@ -39,14 +39,14 @@ function szakaszTav(p: number[], a: number[], b: number[]) {
   return Math.hypot(ax + t * dx, ay + t * dy) * 111320;
 }
 
-async function kuld(cimzett: Map<string, {f: Fajta; hol?: string}>, nev: string, jeloles: string) {
+async function kuld(cimzett: Map<string, {f: Fajta; hol?: string}>, nev: string, jeloles: string | null, url?: string) {
   if (!cimzett.size) return new Response('nincs teendő');
   const {data: subs, error} = await sb.from('push_feliratkozasok').select('id, endpoint, p256dh, auth, nyelv, user_id').in('user_id', [...cimzett.keys()]);
   if (error) return new Response('adatbázis: ' + error.message, {status: 500});
   let kuldve = 0;
   for (const s of subs || []) {
     const sz = SZOVEG[s.nyelv] || SZOVEG.hu, c = cimzett.get(s.user_id)!;
-    const uzenet = JSON.stringify({cim: sz.cim, szoveg: sz[c.f].replace('{0}', nev).replace('{1}', c.hol || ''), jeloles});
+    const uzenet = JSON.stringify({cim: sz.cim, szoveg: sz[c.f].replace('{0}', nev).replace('{1}', c.hol || ''), jeloles, ...(url ? {url, tag: 'p-' + url} : {})});
     try {
       await webpush.sendNotification({endpoint: s.endpoint, keys: {p256dh: s.p256dh, auth: s.auth}}, uzenet, {TTL: 86400});
       kuldve++;
@@ -79,10 +79,28 @@ async function akadaly(jeloles: string, szerzo: string) {
   return kuld(cimzett, j.nev, jeloles);
 }
 
+// program-emlékeztetők (pg_cron: public.program_emlekeztetok), lista: [{esemeny, user_id}]
+async function programok(lista: {esemeny: number; user_id: string}[]) {
+  const ids = [...new Set(lista.map(x => x.esemeny))].slice(0, 200);
+  if (!ids.length) return new Response('nincs teendő');
+  const {data: es} = await sb.from('esemenyek').select('id, cim, kezd, hely_nev').in('id', ids);
+  let kuldve = 0;
+  for (const e of es || []) {
+    const ido = new Date(e.kezd).toLocaleTimeString('hu-HU', {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Budapest'});
+    const cimzett = new Map<string, {f: Fajta; hol?: string}>();
+    for (const x of lista) if (x.esemeny === e.id) cimzett.set(x.user_id, {f: 'program', hol: ido + (e.hely_nev ? ', ' + e.hely_nev : '')});
+    const r = await kuld(cimzett, e.cim, null, './?m=program&p=' + e.id);
+    try { kuldve += (await r.json()).kuldve || 0; } catch (_) { /* nincs feliratkozás */ }
+  }
+  return new Response(JSON.stringify({kuldve}), {headers: {'Content-Type': 'application/json'}});
+}
+
 Deno.serve(async req => {
   if (req.headers.get('x-titok') !== Deno.env.get('ERTESITO_TITOK')) return new Response('tilos', {status: 403});
-  const {tip, jeloles, szerzo} = await req.json();
+  const body = await req.json();
+  const {tip, jeloles, szerzo} = body;
   if (tip === 'akadaly' && jeloles) return akadaly(jeloles, szerzo);
+  if (tip === 'programok') return programok(body.lista || []);
   if (!['hsz', 'marnem'].includes(tip) || !jeloles) return new Response('rossz kérés', {status: 400});
   const {data: j} = await sb.from('jelolesek').select('nev, szerzo, rejtett').eq('id', jeloles).maybeSingle();
   // a saját hozzászólásodról / jelzésedről nem szólunk
