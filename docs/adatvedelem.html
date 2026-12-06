@@ -60,12 +60,12 @@ article[hidden]{display:none}
 <p>Kizárólag a közösségi térkép működtetésére. Az adataidat addig tároljuk, amíg a fiókod létezik. A saját jelöléseidet és hozzászólásaidat bármikor törölheted; a fiókod törlését a fenti e-mail-címen kérheted, ekkor minden hozzá tartozó adat törlődik.</p>
 
 <h2>Hol tároljuk?</h2>
-<p>Az adatbázis és a fotók a Supabase szolgáltatásnál, az Európai Unióban (Stockholm) lévő szerveren vannak. A térképet az OpenStreetMap szolgálja ki, a helykeresést (gépelés közbeni javaslatokkal) a komoot Photon szolgáltatása végzi OpenStreetMap-adatokból; ehhez csak a beírt keresőszót és a térkép közepének helyét kapja meg. Ha egy jelölésnek nem adsz nevet, a Photon a jelölés helyét kapja meg, hogy az utca vagy a hely nevéből nevet adjunk neki. Útszakasz rajzolásakor a térképen kijelölt pontokat a FOSSGIS útvonaltervezője (routing.openstreetmap.de) kapja meg, hogy a vonal az utat kövesse; ehhez más adatot nem küldünk.</p>
+<p>Az adatbázis és a fotók a Supabase szolgáltatásnál, az Európai Unióban (Stockholm) lévő szerveren vannak. A térképet az OpenStreetMap szolgálja ki, a helykeresést (gépelés közbeni javaslatokkal) a komoot Photon szolgáltatása végzi OpenStreetMap-adatokból; ehhez csak a beírt keresőszót és a térkép közepének helyét kapja meg. Ha egy jelölésnek nem adsz nevet, a Photon a jelölés helyét kapja meg, hogy az utca vagy a hely nevéből nevet adjunk neki. Útszakasz rajzolásakor a térképen kijelölt pontokat a FOSSGIS útvonaltervezője (routing.openstreetmap.de) kapja meg, hogy a vonal az utat kövesse; ehhez más adatot nem küldünk. Az időjárás-ajánláshoz (hőségben árnyékos, esőben fedett helyek) az Open-Meteo (open-meteo.com) a térkép közepének kb. 10 km-re kerekített helyét kapja meg; a te helyedet nem.</p>
 <p>Útvonaltervezéskor („Vezess oda”) az indulási pontot (a beírt címet vagy – ha kéred – a helyedet), a célt és a kikerülendő „Nem járható” jelöléseket a FOSSGIS Valhalla útvonaltervezője (valhalla1.openstreetmap.de) kapja meg; navigálás közben, ha letérsz az útról, az aktuális helyedet is, hogy újratervezze az utat. Ezeket mi nem mentjük el. Hogy net nélkül is tudjunk útvonalat tervezni, a térképen megnézett környékek (kb. 2×2 km-es részek) gyalogos úthálózatát egy nyilvános OpenStreetMap-adatszerver (Overpass API, pl. overpass-api.de) adja; ez csak a kért terület határait kapja meg. Ez a Beállításokban kikapcsolható.</p>
 
 <h2>Jogaid</h2>
 <p>Kérheted az adataidhoz való hozzáférést, helyesbítésüket, törlésüket, és panaszt tehetsz a Nemzeti Adatvédelmi és Információszabadság Hatóságnál (NAIH, naih.hu).</p>
-<p class="mute">Utolsó módosítás: 2026. december 4.</p>
+<p class="mute">Utolsó módosítás: 2026. december 6.</p>
 </article>
 
 <article lang="en" data-ny="en" data-cim="Privacy notice" data-vissza="‹ Back to the map" hidden>
@@ -99,12 +99,12 @@ article[hidden]{display:none}
 <p>Only to run the community map. We keep your data for as long as your account exists. You can delete your own markers and comments at any time; you can ask for your account to be deleted at the email address above, in which case all data belonging to it is deleted.</p>
 
 <h2>Where is it stored?</h2>
-<p>The database and the photos are with the Supabase service, on a server in the European Union (Stockholm). The map is served by OpenStreetMap; place search (with suggestions while typing) is done by komoot’s Photon service from OpenStreetMap data, which only receives the search text and the position of the map centre. If you do not give a marker a name, Photon receives the marker’s location so we can name it after the street or place. When drawing a path section, the points selected on the map are sent to the FOSSGIS route planner (routing.openstreetmap.de) so the line follows the path; no other data is sent.</p>
+<p>The database and the photos are with the Supabase service, on a server in the European Union (Stockholm). The map is served by OpenStreetMap; place search (with suggestions while typing) is done by komoot’s Photon service from OpenStreetMap data, which only receives the search text and the position of the map centre. If you do not give a marker a name, Photon receives the marker’s location so we can name it after the street or place. When drawing a path section, the points selected on the map are sent to the FOSSGIS route planner (routing.openstreetmap.de) so the line follows the path; no other data is sent. For the weather tip (shady places in the heat, covered ones in the rain), Open-Meteo (open-meteo.com) receives the position of the map centre rounded to about 10 km, not your own location.</p>
 <p>When planning a route (“Take me there”), the starting point (the address you typed or, if you ask for it, your location), the destination and the “Not passable” markers to avoid are sent to the FOSSGIS Valhalla route planner (valhalla1.openstreetmap.de); during navigation, if you leave the route, your current location is also sent so the route can be recalculated. To plan routes offline, the footpath network of areas viewed on the map (sections of about 2×2 km) is downloaded from a public OpenStreetMap data server (Overpass API, e.g. overpass-api.de), which only receives the boundaries of the requested area; this can be turned off in Settings. We do not store these.</p>
 
 <h2>Your rights</h2>
 <p>You can request access to, correction or deletion of your data, and you can lodge a complaint with the Hungarian National Authority for Data Protection and Freedom of Information (NAIH, naih.hu).</p>
-<p class="mute">Last updated: 4 December 2026</p>
+<p class="mute">Last updated: 6 December 2026</p>
 </article>
 
 <article lang="de" data-ny="de" data-cim="Datenschutzhinweis" data-vissza="‹ Zurück zur Karte" hidden>
@@ -136,12 +136,12 @@ article[hidden]{display:none}
 <p>Ausschließlich für den Betrieb der Gemeinschaftskarte. Wir speichern deine Daten, solange dein Konto besteht. Deine eigenen Markierungen und Kommentare kannst du jederzeit löschen; die Löschung deines Kontos kannst du unter der obigen E-Mail-Adresse verlangen, dann werden alle zugehörigen Daten gelöscht.</p>
 
 <h2>Wo werden sie gespeichert?</h2>
-<p>Die Datenbank und die Fotos liegen beim Dienst Supabase auf einem Server in der Europäischen Union (Stockholm). Die Karte liefert OpenStreetMap; die Ortssuche (mit Vorschlägen beim Tippen) übernimmt der Dienst Photon von komoot mit OpenStreetMap-Daten, der nur den Suchbegriff und die Position der Kartenmitte erhält. Wenn du einer Markierung keinen Namen gibst, erhält Photon ihren Ort, damit wir sie nach der Straße oder dem Ort benennen können. Beim Zeichnen eines Wegabschnitts erhält der Routenplaner von FOSSGIS (routing.openstreetmap.de) die auf der Karte gewählten Punkte, damit die Linie dem Weg folgt; weitere Daten werden nicht gesendet.</p>
+<p>Die Datenbank und die Fotos liegen beim Dienst Supabase auf einem Server in der Europäischen Union (Stockholm). Die Karte liefert OpenStreetMap; die Ortssuche (mit Vorschlägen beim Tippen) übernimmt der Dienst Photon von komoot mit OpenStreetMap-Daten, der nur den Suchbegriff und die Position der Kartenmitte erhält. Wenn du einer Markierung keinen Namen gibst, erhält Photon ihren Ort, damit wir sie nach der Straße oder dem Ort benennen können. Beim Zeichnen eines Wegabschnitts erhält der Routenplaner von FOSSGIS (routing.openstreetmap.de) die auf der Karte gewählten Punkte, damit die Linie dem Weg folgt; weitere Daten werden nicht gesendet. Für den Wettertipp (bei Hitze schattige, bei Regen überdachte Orte) erhält Open-Meteo (open-meteo.com) die auf etwa 10 km gerundete Position der Kartenmitte, nicht deinen Standort.</p>
 <p>Bei der Routenplanung („Hinführen“) erhält der FOSSGIS-Routenplaner Valhalla (valhalla1.openstreetmap.de) den Startpunkt (die eingegebene Adresse oder – auf deinen Wunsch – deinen Standort), das Ziel und die zu umgehenden „Nicht befahrbar“-Markierungen; während der Navigation, wenn du von der Route abweichst, auch deinen aktuellen Standort, um die Route neu zu berechnen. Wir speichern diese Daten nicht. Für die Routenplanung ohne Internet wird das Fußwegenetz der auf der Karte angesehenen Gegenden (Abschnitte von etwa 2×2 km) von einem öffentlichen OpenStreetMap-Datenserver (Overpass API, z. B. overpass-api.de) geladen, der nur die Grenzen des angefragten Gebiets erhält; das lässt sich in den Einstellungen abschalten.</p>
 
 <h2>Deine Rechte</h2>
 <p>Du kannst Auskunft über deine Daten sowie deren Berichtigung und Löschung verlangen und Beschwerde bei der ungarischen Datenschutzbehörde (NAIH, naih.hu) einlegen.</p>
-<p class="mute">Zuletzt geändert: 4. Dezember 2026</p>
+<p class="mute">Zuletzt geändert: 6. Dezember 2026</p>
 </article>
 
 <article lang="fr" data-ny="fr" data-cim="Politique de confidentialité" data-vissza="‹ Retour à la carte" hidden>
@@ -173,12 +173,12 @@ article[hidden]{display:none}
 <p>Uniquement pour faire fonctionner la carte communautaire. Nous conservons vos données tant que votre compte existe. Vous pouvez supprimer vos repères et commentaires à tout moment ; vous pouvez demander la suppression de votre compte à l’adresse e-mail ci-dessus, et toutes les données qui y sont liées seront alors supprimées.</p>
 
 <h2>Où sont-elles stockées ?</h2>
-<p>La base de données et les photos sont hébergées par le service Supabase, sur un serveur situé dans l’Union européenne (Stockholm). La carte est fournie par OpenStreetMap ; la recherche de lieux (avec suggestions pendant la saisie) est assurée par le service Photon de komoot à partir des données OpenStreetMap, qui ne reçoit que le texte recherché et la position du centre de la carte. Si vous ne donnez pas de nom à un repère, Photon reçoit son emplacement afin que nous le nommions d’après la rue ou le lieu. Lors du tracé d’un tronçon, les points choisis sur la carte sont envoyés au calculateur d’itinéraire de FOSSGIS (routing.openstreetmap.de) pour que la ligne suive le chemin ; aucune autre donnée n’est envoyée.</p>
+<p>La base de données et les photos sont hébergées par le service Supabase, sur un serveur situé dans l’Union européenne (Stockholm). La carte est fournie par OpenStreetMap ; la recherche de lieux (avec suggestions pendant la saisie) est assurée par le service Photon de komoot à partir des données OpenStreetMap, qui ne reçoit que le texte recherché et la position du centre de la carte. Si vous ne donnez pas de nom à un repère, Photon reçoit son emplacement afin que nous le nommions d’après la rue ou le lieu. Lors du tracé d’un tronçon, les points choisis sur la carte sont envoyés au calculateur d’itinéraire de FOSSGIS (routing.openstreetmap.de) pour que la ligne suive le chemin ; aucune autre donnée n’est envoyée. Pour le conseil météo (lieux ombragés par forte chaleur, couverts sous la pluie), Open-Meteo (open-meteo.com) reçoit la position du centre de la carte arrondie à environ 10 km, et non votre position.</p>
 <p>Lors du calcul d’un itinéraire (« M’y emmener »), le point de départ (l’adresse saisie ou, si vous le demandez, votre position), la destination et les repères « Impraticable » à éviter sont envoyés au calculateur d’itinéraire Valhalla de FOSSGIS (valhalla1.openstreetmap.de) ; pendant la navigation, si vous quittez l’itinéraire, votre position actuelle est aussi envoyée pour recalculer le trajet. Nous n’enregistrons pas ces données. Pour calculer des itinéraires hors ligne, le réseau piéton des zones consultées sur la carte (sections d’environ 2×2 km) est téléchargé depuis un serveur public de données OpenStreetMap (Overpass API, p. ex. overpass-api.de), qui ne reçoit que les limites de la zone demandée ; cela peut être désactivé dans les Réglages.</p>
 
 <h2>Vos droits</h2>
 <p>Vous pouvez demander l’accès à vos données, leur rectification ou leur suppression, et déposer une réclamation auprès de l’autorité hongroise de protection des données (NAIH, naih.hu).</p>
-<p class="mute">Dernière mise à jour : 4 décembre 2026</p>
+<p class="mute">Dernière mise à jour : 6 décembre 2026</p>
 </article>
 
 <article lang="zh-Hans" data-ny="zh" data-cim="隐私声明" data-vissza="‹ 返回地图" hidden>
@@ -210,12 +210,12 @@ article[hidden]{display:none}
 <p>仅用于运行社区地图。只要你的账户存在，我们就会保存你的数据。你可以随时删除自己的标记和评论；也可以通过上述电子邮箱申请删除账户，届时与之相关的所有数据都会被删除。</p>
 
 <h2>存储在哪里？</h2>
-<p>数据库和照片存放在 Supabase 服务位于欧盟（斯德哥尔摩）的服务器上。地图由 OpenStreetMap 提供；地点搜索（含输入时的建议）由 komoot 的 Photon 服务基于 OpenStreetMap 数据完成，它只会收到搜索词和地图中心的位置。如果你没有为标记命名，Photon 会收到该标记的位置，以便我们用街道或地点名称为其命名。绘制路段时，在地图上选定的点会发送给 FOSSGIS 路线规划器（routing.openstreetmap.de），使线条沿道路走；不会发送其他数据。</p>
+<p>数据库和照片存放在 Supabase 服务位于欧盟（斯德哥尔摩）的服务器上。地图由 OpenStreetMap 提供；地点搜索（含输入时的建议）由 komoot 的 Photon 服务基于 OpenStreetMap 数据完成，它只会收到搜索词和地图中心的位置。如果你没有为标记命名，Photon 会收到该标记的位置，以便我们用街道或地点名称为其命名。绘制路段时，在地图上选定的点会发送给 FOSSGIS 路线规划器（routing.openstreetmap.de），使线条沿道路走；不会发送其他数据。为提供天气建议（炎热时推荐阴凉处，下雨时推荐有遮蔽的地方），Open-Meteo（open-meteo.com）会收到地图中心约精确到 10 公里的位置，而不是你的位置。</p>
 <p>规划路线（“带我去”）时，出发点（你输入的地址，或在你要求时你的位置）、目的地以及需要避开的“无法通行”标记会发送给 FOSSGIS 的 Valhalla 路线规划器（valhalla1.openstreetmap.de）；导航过程中如果你偏离路线，你的当前位置也会被发送，以便重新规划路线。我们不会保存这些数据。为了离线规划路线，会从公共 OpenStreetMap 数据服务器（Overpass API，例如 overpass-api.de）下载你在地图上查看过的区域（约 2×2 公里的区块）的步行路网，该服务器只会收到所请求区域的边界；可在设置中关闭。</p>
 
 <h2>你的权利</h2>
 <p>你可以要求查阅、更正或删除你的数据，并可向匈牙利国家数据保护与信息自由管理局（NAIH，naih.hu）投诉。</p>
-<p class="mute">最后更新：2026 年 12 月 4 日</p>
+<p class="mute">最后更新：2026 年 12 月 6 日</p>
 </article>
 </main>
 <script>

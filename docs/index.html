@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gördülünk – babakocsis térkép</title>
-<meta name="description" content="Közösségi térkép babakocsis szülőknek: babakocsival járható utak, játszóterek, pelenkázók, szoptatóhelyek és liftek.">
+<meta name="description" content="Közösségi térkép babakocsis szülőknek: babakocsival járható utak, játszóterek, pelenkázók, szoptatóhelyek, liftek és családbarát helyek.">
 <meta name="theme-color" content="#1d2bd8">
 <script>try{var m=localStorage.getItem('gordulo-tema');if(m==='vilagos'||m==='sotet')document.documentElement.dataset.tema=m;if(m==='sotet'||(m!=='vilagos'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.className+=' sotet'}catch(e){}</script>
 <link rel="canonical" href="https://gordulunk.hu/">
@@ -12,15 +12,15 @@
 <meta property="og:locale" content="hu_HU">
 <meta property="og:site_name" content="Gördülünk">
 <meta property="og:title" content="Gördülünk – babakocsis térkép">
-<meta property="og:description" content="Közösségi térkép babakocsis szülőknek: babakocsival járható utak, játszóterek, pelenkázók, szoptatóhelyek és liftek.">
+<meta property="og:description" content="Közösségi térkép babakocsis szülőknek: babakocsival járható utak, játszóterek, pelenkázók, szoptatóhelyek, liftek és családbarát helyek.">
 <meta property="og:url" content="https://gordulunk.hu/">
 <meta property="og:image" content="https://gordulunk.hu/ikon-512.png">
-<link rel="manifest" href="manifest.webmanifest?v=3">
+<link rel="manifest" href="manifest.webmanifest?v=4">
 <link rel="icon" href="ikon.svg?v=2" type="image/svg+xml">
 <link rel="apple-touch-icon" href="ikon-192.png?v=2">
 <link rel="stylesheet" href="lib/betu/nunito.css">
 <link rel="stylesheet" href="lib/leaflet/leaflet.css">
-<link rel="stylesheet" href="stilus.css?v=35">
+<link rel="stylesheet" href="stilus.css?v=36">
 <script type="application/ld+json">
 {
 	"@context": "https://schema.org",
@@ -43,7 +43,7 @@
 			"offers": {"@type": "Offer", "price": "0", "priceCurrency": "HUF"},
 			"image": "https://gordulunk.hu/ikon-512.png",
 			"downloadUrl": "https://github.com/Parthenon2-boop/gordulo/releases/latest/download/gordulo.apk",
-			"description": "Közösségi térkép babakocsis szülőknek Magyarországon: babakocsival járható utak, játszóterek, pelenkázók, szoptatóhelyek és liftek."
+			"description": "Közösségi térkép babakocsis szülőknek Magyarországon: babakocsival járható utak, játszóterek, pelenkázók, szoptatóhelyek, liftek és családbarát helyek."
 		}
 	]
 }
@@ -64,6 +64,7 @@
   <div class="menufej"><b>Gördülünk</b><button type="button" class="menuzar" id="menuZar" aria-label="Bezárás">✕</button></div>
   <button class="menupont fiok" id="fiokBtn" type="button">Belépés</button>
   <button class="menupont uj" id="ujBtn" type="button">Új jelölés</button>
+  <button class="menupont gyors" id="menuGyors" type="button">Akadály jelzése</button>
   <button class="menupont lista" id="menuLista" type="button">Jelölések</button>
   <button class="menupont telefon" id="menuTelefon" type="button">Telepítsd a telefonodra</button>
   <a class="menupont hirek" id="menuHirek" href="hirek.html">Hírek</a>
@@ -77,21 +78,25 @@
     <div id="map" aria-label="Térkép"></div>
     <div class="hint" id="hint"></div>
     <div class="offsav" id="offsav" role="status" hidden></div>
+    <div class="szurosav" id="szurosav" role="toolbar" aria-label="Szűrők"></div>
+    <button class="gyorsgomb" id="gyorsBtn" type="button" aria-label="Akadály jelzése" title="Akadály jelzése"><span aria-hidden="true">⚠️</span></button>
+    <div class="kerdes" id="kerdes" role="alertdialog" aria-live="polite" hidden></div>
     <button class="oldalgomb" id="oldalBtn" type="button" aria-controls="panel">▸</button>
     <button class="hol" id="holBtn" type="button" aria-label="Hol vagyok?" title="Hol vagyok?"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg></button>
-    <div class="legend"><span><i style="background:var(--g)"></i>Könnyen járható</span><span><i style="background:var(--y)"></i>Nehézkes</span><span><i style="background:var(--r)"></i>Nem járható</span><span><b class="jt"></b>Helyek: játszótér, pelenkázó, szoptatóhely, lift</span></div>
+    <div class="legend"><span><i style="background:var(--g)"></i>Könnyen járható</span><span><i style="background:var(--y)"></i>Nehézkes</span><span><i style="background:var(--r)"></i>Nem járható</span><span><b class="jt"></b>Helyek: játszótér, pelenkázó, szoptatóhely, lift, családbarát hely</span><span>⚠️ Ideiglenes akadály</span></div>
   </div>
   <aside id="panel" aria-live="polite"><p class="sub">Betöltés…</p></aside>
 </main>
 </div>
+<div class="bemutato" id="bemutato" hidden></div>
 <script src="lib/leaflet/leaflet.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="lib/protomaps-leaflet.js"></script>
 <script src="hatar.js?v=2"></script>
-<script src="nyelv.js?v=16"></script>
+<script src="nyelv.js?v=17"></script>
 <script src="avatar.js?v=6"></script>
 <script src="uthalo.js?v=2"></script>
 <script src="tomeg.js?v=1"></script>
-<script src="app.js?v=37"></script>
+<script src="app.js?v=38"></script>
 </body>
 </html>

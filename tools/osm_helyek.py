@@ -1,9 +1,10 @@
 """Gördülünk – helyek az OpenStreetMapből (játszótér, pelenkázó, szoptatóhely, lift) Magyarország területére.
 
 Kimenet: docs/osm/helyek.json – tömör lista, a térkép halványabb „OSM-adat” jelöléseként jelenik meg.
-Formátum: {"ido": "...", "h": [[tipus, lat, lng, nev, osm_azonosito, [cimkek]], ...]}
+Formátum: {"ido": "...", "h": [[tipus, lat, lng, nev, osm_azonosito, [cimkek], nyitvatartas?], ...]}
   tipus: j = játszótér, p = pelenkázó, s = szoptatóhely, l = lift
   osm_azonosito: n123 / w123 / r123 (node / way / relation)
+  nyitvatartas: az OSM opening_hours szövege (csak ha van; az app „Most nyitva” szűrője ebből dolgozik)
 Futtatás: python tools/osm_helyek.py   (a GitHub Action hetente lefuttatja)
 Az adatok forrása: © OpenStreetMap-közreműködők, ODbL.
 """
@@ -96,13 +97,16 @@ def main():
         azon = e['type'][0] + str(e['id'])
         if azon in latott: continue
         latott.add(azon)
-        ki.append([tip, round(lat, 6), round(lng, 6), nev(tip, t), azon, cimkek(tip, t)])
+        sor = [tip, round(lat, 6), round(lng, 6), nev(tip, t), azon, cimkek(tip, t)]
+        if t.get('opening_hours'): sor.append(t['opening_hours'][:200])
+        ki.append(sor)
     ki.sort(key=lambda x: (x[0], x[1], x[2]))
     cel = os.path.join(os.path.dirname(__file__), '..', 'docs', 'osm', 'helyek.json')
     os.makedirs(os.path.dirname(cel), exist_ok=True)
     with open(cel, 'w', encoding='utf-8') as f:
         json.dump({'ido': datetime.date.today().isoformat(), 'h': ki}, f, ensure_ascii=False, separators=(',', ':'))
     db = {k: sum(1 for x in ki if x[0] == k) for k in 'jpsl'}
+    print(f'nyitvatartással: {sum(1 for x in ki if len(x) > 6)}')
     print(f'{len(ki)} hely: játszótér {db["j"]}, pelenkázó {db["p"]}, szoptatóhely {db["s"]}, lift {db["l"]}; {os.path.getsize(cel) / 1e6:.2f} MB')
 
 if __name__ == '__main__':

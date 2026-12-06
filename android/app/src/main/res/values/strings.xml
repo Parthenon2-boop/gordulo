@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gy_akadaly">Akadály</string>
+    <string name="gy_akadaly_hosszu">Akadály jelzése</string>
+    <string name="gy_pelenkazo">Pelenkázó</string>
+    <string name="gy_pelenkazo_hosszu">Pelenkázó a közelben</string>
+    <string name="gy_jatszoter">Játszótér</string>
+    <string name="gy_jatszoter_hosszu">Játszótér a közelben</string>
+    <string name="gy_uj">Új jelölés</string>
+</resources>

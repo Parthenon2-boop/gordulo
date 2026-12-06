@@ -90,8 +90,25 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (allapot != null) web.restoreState(allapot);
+        String cel = sajatCim(getIntent());
+        if (cel != null) web.loadUrl(cel);
+        else if (allapot != null) web.restoreState(allapot);
         else web.loadUrl(START);
+    }
+
+    // gyorsindító (ikon hosszú nyomása): a gordulunk.hu egy címe, pl. ?m=gyors
+    static String sajatCim(Intent i) {
+        Uri u = i == null ? null : i.getData();
+        if (u == null || !"https".equals(u.getScheme())) return null;
+        String h = u.getHost() == null ? "" : u.getHost();
+        return h.equals("gordulunk.hu") || h.equals("www.gordulunk.hu") ? u.toString() : null;
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        String cel = sajatCim(i);
+        if (cel != null && web != null) web.loadUrl(cel);
     }
 
     @Override

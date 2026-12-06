@@ -13,5 +13,11 @@
     {"src": "ikon-512.png?v=2", "sizes": "512x512", "type": "image/png"},
     {"src": "ikon-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
     {"src": "ikon.svg?v=2", "sizes": "any", "type": "image/svg+xml"}
+  ],
+  "shortcuts": [
+    {"name": "Akadály jelzése", "short_name": "Akadály", "description": "Két koppintással jelezhetsz egy akadályt ott, ahol most vagy.", "url": "./?m=gyors", "icons": [{"src": "ikon-192.png?v=2", "sizes": "192x192"}]},
+    {"name": "Pelenkázó a közelben", "short_name": "Pelenkázó", "url": "./?m=kozel&t=pelenkazo", "icons": [{"src": "ikon-192.png?v=2", "sizes": "192x192"}]},
+    {"name": "Játszótér a közelben", "short_name": "Játszótér", "url": "./?m=kozel&t=jatszoter", "icons": [{"src": "ikon-192.png?v=2", "sizes": "192x192"}]},
+    {"name": "Új jelölés", "short_name": "Új jelölés", "url": "./?m=uj", "icons": [{"src": "ikon-192.png?v=2", "sizes": "192x192"}]}
   ]
 }

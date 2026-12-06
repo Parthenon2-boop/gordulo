@@ -1,16 +1,19 @@
 /* Gördülünk admin – jelölések kezelése: keresés, szerkesztés (felülírás), elrejtés, törlés, hozzászólások és jelentések.
    A moderátor jogot az adatbázis (RLS: jel_modosit, jel_torol, hsz_mod, hsz_tor, jel2_mod) ellenőrzi. Az admin.html tölti be. */
 const J_ALLAPOT = {g: 'Könnyen járható', y: 'Nehézkes', r: 'Nem járható'};
-const J_TIPUS = {pont: '📍 Pont', szakasz: '〰️ Útszakasz', jatszoter: '🛝 Játszótér', pelenkazo: '🚼 Pelenkázó', szoptato: '🤱 Szoptatóhely', lift: '🛗 Lift'};
+const J_TIPUS = {pont: '📍 Pont', szakasz: '〰️ Útszakasz', jatszoter: '🛝 Játszótér', pelenkazo: '🚼 Pelenkázó', szoptato: '🤱 Szoptatóhely', lift: '🛗 Lift', csaladbarat: '☕ Családbarát hely', akadaly: '⚠️ Ideiglenes akadály'};
 const J_ST = {
   jatszoter: {g: 'Kiváló játszótér', y: 'Megfelelő', r: 'Nem ajánlott'}, pelenkazo: {g: 'Tiszta, jól felszerelt', y: 'Megfelelő', r: 'Nem ajánlott'},
-  szoptato: {g: 'Nyugodt, kényelmes', y: 'Megfelelő', r: 'Nem ajánlott'}, lift: {g: 'Működik, kényelmes', y: 'Néha nem működik, szűkös', r: 'Nem működik'}};
+  szoptato: {g: 'Nyugodt, kényelmes', y: 'Megfelelő', r: 'Nem ajánlott'}, lift: {g: 'Működik, kényelmes', y: 'Néha nem működik, szűkös', r: 'Nem működik'},
+  csaladbarat: {g: 'Nagyon családbarát', y: 'Megfelelő', r: 'Nem ajánlott'}, akadaly: {g: 'Kis akadály, kikerülhető', y: 'Nehezen járható', r: 'Nem lehet átjutni'}};
 const J_CIMKEK = {
   ut: ['széles járda', 'keskeny járda', 'sima burkolat', 'macskakő', 'magas padka', 'süllyesztett padka', 'lépcső', 'rámpa', 'lift', 'autók a járdán', 'építkezés', 'kátyú', 'pelenkázó', 'árnyékos', 'pad'],
-  jatszoter: ['babahinta', 'homokozó', 'csúszda', 'kisgyereknek való', 'kerítéses', 'babakocsival bejárható', 'gumiburkolat', 'árnyékos', 'pad', 'ivókút', 'mosdó', 'pelenkázó', 'tiszta', 'zsúfolt'],
+  jatszoter: ['babahinta', 'homokozó', 'csúszda', 'kisgyereknek való', 'kerítéses', 'babakocsival bejárható', 'gumiburkolat', 'árnyékos', 'fedett', 'pad', 'ivókút', 'mosdó', 'pelenkázó', 'tiszta', 'zsúfolt'],
   pelenkazo: ['ingyenes', 'fizetős', 'csak vásárlóknak', 'babakocsival bejárható', 'akadálymentes', 'férfimosdóban is', 'külön babaszoba', 'szoptatósarok', 'meleg víz', 'pelenkakuka', 'kézmosó', 'tiszta', 'nyitvatartáshoz kötött'],
   szoptato: ['ingyenes', 'csak vásárlóknak', 'külön szoba', 'zárható', 'paraván, függöny', 'kényelmes ülés', 'csendes', 'fűtött', 'pelenkázó a közelben', 'kézmosó', 'ivóvíz', 'babakocsival bejárható', 'nyitvatartáshoz kötött'],
-  lift: ['metró', 'aluljáró', 'vasútállomás', 'villamos-, HÉV-megálló', 'felüljáró', 'bevásárlóközpont', 'tágas, befér a babakocsi', 'szűk', 'gyakran rossz', 'üvegfalú', 'tiszta', 'koszos', 'nyitvatartáshoz kötött']};
+  lift: ['metró', 'aluljáró', 'vasútállomás', 'villamos-, HÉV-megálló', 'felüljáró', 'bevásárlóközpont', 'tágas, befér a babakocsi', 'szűk', 'gyakran rossz', 'üvegfalú', 'tiszta', 'koszos', 'nyitvatartáshoz kötött'],
+  csaladbarat: ['kávézó', 'étterem', 'cukrászda', 'bolt', 'múzeum, kiállítás', 'könyvtár', 'játszóház', 'etetőszék', 'gyerekmenü', 'játszósarok', 'pelenkázó', 'babakocsival bejárható', 'akadálymentes', 'szoptatásbarát', 'bébiétel melegítése', 'terasz', 'fedett'],
+  akadaly: ['a lift nem működik', 'építkezés', 'autó a járdán', 'lezárt út', 'kátyú, gödör', 'hó, jég', 'víz, sár', 'kidőlt fa, ág', 'egyéb akadály']};
 const jSt = (tipus, a) => (J_ST[tipus] || J_ALLAPOT)[a];
 const J_SZIN = {g: 'var(--g)', y: '#e39b0f', r: 'var(--r)'};
 const fotoUrlA = p => p ? tsb.storage.from('fotok').getPublicUrl(p).data.publicUrl : '';

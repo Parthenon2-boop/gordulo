@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gyorsindítók: az alkalmazásikon hosszú nyomására jelennek meg (Android 7.1+). Az oldal a ?m= paramétert kezeli (app.js: inditoKezel). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="gyors" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/gy_akadaly" android:shortcutLongLabel="@string/gy_akadaly_hosszu">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.parthenon2boop.gordulo"
+            android:targetClass="io.github.parthenon2boop.gordulo.MainActivity" android:data="https://gordulunk.hu/?m=gyors" />
+    </shortcut>
+    <shortcut android:shortcutId="pelenkazo" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/gy_pelenkazo" android:shortcutLongLabel="@string/gy_pelenkazo_hosszu">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.parthenon2boop.gordulo"
+            android:targetClass="io.github.parthenon2boop.gordulo.MainActivity" android:data="https://gordulunk.hu/?m=kozel&amp;t=pelenkazo" />
+    </shortcut>
+    <shortcut android:shortcutId="jatszoter" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/gy_jatszoter" android:shortcutLongLabel="@string/gy_jatszoter_hosszu">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.parthenon2boop.gordulo"
+            android:targetClass="io.github.parthenon2boop.gordulo.MainActivity" android:data="https://gordulunk.hu/?m=kozel&amp;t=jatszoter" />
+    </shortcut>
+    <shortcut android:shortcutId="uj" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/gy_uj" android:shortcutLongLabel="@string/gy_uj">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.parthenon2boop.gordulo"
+            android:targetClass="io.github.parthenon2boop.gordulo.MainActivity" android:data="https://gordulunk.hu/?m=uj" />
+    </shortcut>
+</shortcuts>

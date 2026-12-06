@@ -94,7 +94,7 @@ async function naplo() {
 }
 
 /* ---------- Heti kihívás ---------- */
-const K_TIPUS = {'': 'Bármilyen jelölés', jatszoter: '🛝 Játszótér', pelenkazo: '🚼 Pelenkázó', szoptato: '🤱 Szoptatóhely', lift: '🛗 Lift', szakasz: '〰️ Útszakasz', pont: '📍 Pont'};
+const K_TIPUS = {'': 'Bármilyen jelölés', jatszoter: '🛝 Játszótér', pelenkazo: '🚼 Pelenkázó', szoptato: '🤱 Szoptatóhely', lift: '🛗 Lift', csaladbarat: '☕ Családbarát hely', akadaly: '⚠️ Ideiglenes akadály', szakasz: '〰️ Útszakasz', pont: '📍 Pont'};
 const kHelyek = {'': ['Bárhol', null, null, null], bp: ['Budapest', 47.497, 19.06, 16], ...Object.fromEntries([
   ['I.', 47.4967, 19.0370], ['II.', 47.5390, 18.9862], ['III.', 47.5670, 19.0379], ['IV.', 47.5685, 19.0905], ['V.', 47.4999, 19.0516], ['VI.', 47.5066, 19.0650],
   ['VII.', 47.5005, 19.0730], ['VIII.', 47.4895, 19.0820], ['IX.', 47.4760, 19.0880], ['X.', 47.4818, 19.1580], ['XI.', 47.4600, 19.0300], ['XII.', 47.5000, 18.9850],
