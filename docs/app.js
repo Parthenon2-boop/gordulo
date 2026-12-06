@@ -560,6 +560,7 @@ sb.auth.onAuthStateChange((ev, session) => {
   if (was !== user?.id) setTimeout(async () => { await loadProfil(); await sorOlvas(); kihivas = null; mentesekBetolt().catch(() => {}); csaladBetolt().catch(() => {}); partnerSajatBetolt().catch(() => {}); render(); load(); vjJelzes(); setTimeout(szintEllenoriz, 3000); }, 0);
 });
 
+let authKi = 'felhasznalo';   // belépés/regisztráció: sima felhasználóként vagy partnerként (partner → partner.html)
 function renderAuth(mode = 'be', uzenet = '') {
   if (recovery) {
     panel.innerHTML = `<h2>${t('Új jelszó')}</h2><form id="authF"><label class="f" for="aJel">${t('Új jelszó (legalább 6 karakter)')}</label><input type="password" id="aJel" autocomplete="new-password" required minlength="6">
@@ -597,8 +598,11 @@ function renderAuth(mode = 'be', uzenet = '') {
   <h2>${reg ? t('Regisztráció') : fel ? t('Elfelejtett jelszó') : t('Belépés')}</h2>
   ${uzenet ? `<p class="box">${esc(uzenet)}</p>` : ''}
   <div class="seg" style="margin-top:12px"><button type="button" data-act="aMode" data-m="be" aria-pressed="${mode === 'be'}">${t('Belépés')}</button><button type="button" data-act="aMode" data-m="reg" aria-pressed="${reg}">${t('Regisztráció')}</button></div>
+  ${fel ? '' : `<p class="f" style="margin:14px 0 4px">${reg ? t('Milyen fiókot hozol létre?') : t('Hogyan lépsz be?')}</p>
+  <div class="seg kivalaszt" role="group" aria-label="${t('Fiók fajtája')}"><button type="button" data-act="aKi" data-k="felhasznalo" data-m="${mode}" aria-pressed="${authKi === 'felhasznalo'}">👪 ${t('Felhasználó')}</button><button type="button" data-act="aKi" data-k="partner" data-m="${mode}" aria-pressed="${authKi === 'partner'}">🏪 ${t('Partner')}</button></div>
+  <p class="small" style="margin:6px 0 0">${authKi === 'partner' ? t('Üzleteknek, intézményeknek: a hely adatlapját és akcióit kezelheted. Belépés után a partneroldalra viszünk.') : t('Szülőknek: jelölések, értékelések, hozzászólások, útvonaltervezés.')}</p>`}
   <form id="authF">
-  ${reg ? `<label class="f" for="aNev">${t('Megjelenő név')}</label><input type="text" id="aNev" maxlength="40" autocomplete="nickname" required placeholder="${t('pl. Kati, Bence apa')}">` : ''}
+  ${reg ? `<label class="f" for="aNev">${authKi === 'partner' ? t('Üzlet, intézmény neve') : t('Megjelenő név')}</label><input type="text" id="aNev" maxlength="40" autocomplete="${authKi === 'partner' ? 'organization' : 'nickname'}" required placeholder="${authKi === 'partner' ? t('pl. Mókus Kávézó') : t('pl. Kati, Bence apa')}">` : ''}
   <label class="f" for="aEmail">${t('E-mail-cím')}</label><input type="email" id="aEmail" autocomplete="email" required>
   ${fel ? '' : `<label class="f" for="aJel">${t('Jelszó')}${reg ? ' ' + t('(legalább 6 karakter)') : ''}</label><input type="password" id="aJel" autocomplete="${reg ? 'new-password' : 'current-password'}" required minlength="6">`}
   ${reg ? `<label class="row small" style="margin-top:14px;align-items:flex-start"><input type="checkbox" id="aOk" required style="width:22px;height:22px;margin:0"> <span>${t('Elolvastam és elfogadom az <a href="adatvedelem.html" target="_blank">adatkezelési tájékoztatót</a>.')}</span></label>` : ''}
@@ -608,22 +612,24 @@ function renderAuth(mode = 'be', uzenet = '') {
   </form>`;
   $('authF').addEventListener('submit', async e => {
     e.preventDefault();
-    const email = $('aEmail').value.trim(), msg = $('aMsg'), vissza = location.origin + location.pathname;
+    const email = $('aEmail').value.trim(), msg = $('aMsg'), partnerKent = authKi === 'partner', vissza = location.origin + location.pathname.replace(/[^/]*$/, '') + (partnerKent ? 'partner.html#fiok' : '');
     msg.textContent = '';
     const gomb = e.submitter || $('authF').querySelector('[type=submit]'); gomb.disabled = true;
     try {
       if (reg) {
-        const {data, error} = await sb.auth.signUp({email, password: $('aJel').value, options: {data: {nev: $('aNev').value.trim(), nyelv}, emailRedirectTo: vissza}});
+        const {data, error} = await sb.auth.signUp({email, password: $('aJel').value, options: {data: {nev: $('aNev').value.trim(), nyelv, ...(partnerKent ? {fiok: 'partner'} : {})}, emailRedirectTo: vissza}});
         if (error) throw error;
         if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error('already registered');
+        if (data.session && partnerKent) { location.href = 'partner.html#fiok'; return; }
         if (!data.session) renderAuth('be', t('Küldtünk egy megerősítő levelet a(z) {0} címre. Kattints a benne lévő linkre, utána be tudsz lépni.', email));
       } else if (fel) {
-        const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: vissza});
+        const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
         if (error) throw error;
         renderAuth('be', t('Ha van ilyen fiók, küldtünk egy linket az új jelszó megadásához.'));
       } else {
         const {error} = await sb.auth.signInWithPassword({email, password: $('aJel').value});
         if (error) throw error;
+        if (partnerKent) { location.href = 'partner.html#fiok'; return; }
         view = draft ? 'new' : 'list';
       }
     } catch (err) { msg.textContent = hibaSzoveg(err); }
@@ -3739,6 +3745,7 @@ panel.addEventListener('click', async e => {
   else if (act === 'back') { nagyLista = false; const p = sel; sel = null; view = 'list'; if (p && items.get(p)) drawItem(items.get(p)); render(); }
   else if (act === 'auth') { view = 'auth'; render(); }
   else if (act === 'aMode') renderAuth(b.dataset.m);
+  else if (act === 'aKi') { authKi = b.dataset.k; renderAuth(b.dataset.m); }
   else if (act === 'kilep') { await sb.auth.signOut(); view = 'list'; render(); }
   else if (act === 'nevMent') {
     const nev = $('pNev').value.trim();

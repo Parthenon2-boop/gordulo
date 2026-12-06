@@ -9,7 +9,7 @@ const OSM_TIP = {j: 'jatszoter', p: 'pelenkazo', s: 'szoptato'};
 const VEND = {k: 'Kávézó', e: 'Étterem', c: 'Cukrászda'};
 const PNAPOK = [['Mo', 'Hétfő'], ['Tu', 'Kedd'], ['We', 'Szerda'], ['Th', 'Csütörtök'], ['Fr', 'Péntek'], ['Sa', 'Szombat'], ['Su', 'Vasárnap']];
 
-let user = null, mode = 'be', authUzenet = '';
+let user = null, mode = 'be', authUzenet = '', ki = 'partner';   // ki: partnerként vagy sima felhasználóként (az utóbbi a térképre visz)
 let helyek = [], igenyek = [], nezes = {}, progok = {}, nyitott = null; // progok = akciók helyenként; nyitott = {id, mit: 'adatlap'|'programok' (akciólista)|'progUj' (akció-űrlap), ...}
 let keres = {q: '', l: [], valasztott: null}, osmLista = null;
 
@@ -178,12 +178,15 @@ function talalatok() {
 }
 function renderAuth() {
   const reg = mode === 'reg', elf = mode === 'elf';
-  fiok.innerHTML = `<div class="pdoboz pbelep"><h2>${reg ? 'Partnerfiók létrehozása' : elf ? 'Elfelejtett jelszó' : 'Belépés a partnerfiókba'}</h2>
-    <p class="mute">${reg ? 'Üzleteknek, intézményeknek szóló partnerfiók: a hely adatlapját szerkesztheted és akciókat tehetsz közzé. A regisztráció után itt igényelheted a helyed.' : 'Lépj be a partnerfiókoddal.'}</p>
+  fiok.innerHTML = `<div class="pdoboz pbelep"><h2>${reg ? 'Regisztráció' : elf ? 'Elfelejtett jelszó' : 'Belépés'}</h2>
+    <p class="mute">${reg ? 'Válaszd ki, partnerként vagy szülőként regisztrálsz.' : 'Válaszd ki, partnerként vagy felhasználóként lépsz be.'}</p>
     ${authUzenet ? `<p class="box">${tEsc(authUzenet)}</p>` : ''}
     <div class="seg"><button type="button" data-a="mod" data-m="be" aria-pressed="${mode === 'be'}">Belépés</button><button type="button" data-a="mod" data-m="reg" aria-pressed="${reg}">Regisztráció</button></div>
+    ${elf ? '' : `<p class="f" style="margin:14px 0 4px">${reg ? 'Milyen fiókot hozol létre?' : 'Hogyan lépsz be?'}</p>
+    <div class="seg" role="group" aria-label="Fiók fajtája"><button type="button" data-a="ki" data-k="partner" aria-pressed="${ki === 'partner'}">🏪 Partner</button><button type="button" data-a="ki" data-k="felhasznalo" aria-pressed="${ki === 'felhasznalo'}">👪 Felhasználó</button></div>
+    <p class="mute pkis" style="margin:4px 0 0">${ki === 'partner' ? 'Üzleteknek, intézményeknek: a hely adatlapját és akcióit kezelheted itt.' : 'Szülőknek: belépés után a térképre viszünk (jelölések, értékelések, hozzászólások).'}</p>`}
     <form data-f="auth">
-      ${reg ? '<label class="f" for="aNev">Megjelenő név</label><input type="text" id="aNev" maxlength="40" autocomplete="organization" required placeholder="pl. Mókus Kávézó">' : ''}
+      ${reg ? `<label class="f" for="aNev">${ki === 'partner' ? 'Üzlet, intézmény neve' : 'Megjelenő név'}</label><input type="text" id="aNev" maxlength="40" autocomplete="${ki === 'partner' ? 'organization' : 'nickname'}" required placeholder="${ki === 'partner' ? 'pl. Mókus Kávézó' : 'pl. Kati, Bence apa'}">` : ''}
       <label class="f" for="aEmail">E-mail-cím</label><input type="email" id="aEmail" autocomplete="email" required>
       ${elf ? '' : `<label class="f" for="aJel">Jelszó${reg ? ' (legalább 6 karakter)' : ''}</label><input type="password" id="aJel" autocomplete="${reg ? 'new-password' : 'current-password'}" required minlength="6">`}
       ${reg ? '<label class="sor pkis" style="margin-top:12px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" id="aOk" required style="width:20px;height:20px;margin:2px 0 0;flex:none"> <span>Elolvastam és elfogadom az <a href="adatvedelem.html" target="_blank">adatkezelési tájékoztatót</a>.</span></label>' : ''}
@@ -251,6 +254,7 @@ fiok.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a, id = b.dataset.id;
   if (a === 'mod') { mode = b.dataset.m; authUzenet = ''; renderAuth(); }
+  else if (a === 'ki') { ki = b.dataset.k; renderAuth(); }
   else if (a === 'ki') { await tsb.auth.signOut(); }
   else if (a === 'adatlap') nyitott?.id === id && nyitott.mit === 'adatlap' ? (nyitott = null, render()) : nyit(id, 'adatlap');
   else if (a === 'programok') nyitott?.id === id && nyitott.mit === 'programok' ? (nyitott = null, render()) : nyit(id, 'programok');
@@ -290,19 +294,22 @@ fiok.addEventListener('submit', async e => {
   gomb.disabled = true;
   try {
     if (f.dataset.f === 'auth') {
-      const email = $('aEmail').value.trim(), vissza = location.origin + location.pathname + '#fiok';
+      const email = $('aEmail').value.trim(), partnerKent = ki === 'partner', terkep = location.origin + location.pathname.replace(/[^/]*$/, ''),
+        vissza = partnerKent ? location.origin + location.pathname + '#fiok' : terkep;
       if (mode === 'reg') {
-        const {data, error} = await tsb.auth.signUp({email, password: $('aJel').value, options: {data: {nev: $('aNev').value.trim(), nyelv: 'hu', fiok: 'partner'}, emailRedirectTo: vissza}});
+        const {data, error} = await tsb.auth.signUp({email, password: $('aJel').value, options: {data: {nev: $('aNev').value.trim(), nyelv: 'hu', ...(partnerKent ? {fiok: 'partner'} : {})}, emailRedirectTo: vissza}});
         if (error) throw error;
         if (data.user?.identities?.length === 0) throw new Error('already registered');
+        if (data.session && !partnerKent) { location.href = terkep; return; }
         if (!data.session) { mode = 'be'; authUzenet = `Küldtünk egy megerősítő levelet a(z) ${email} címre. Kattints a benne lévő linkre, utána be tudsz lépni.`; renderAuth(); return; }
       } else if (mode === 'elf') {
         const {error} = await tsb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + '/'});
         if (error) throw error;
         mode = 'be'; authUzenet = 'Ha van ilyen fiók, küldtünk egy linket az új jelszó megadásához.'; renderAuth(); return;
       } else {
+        if (!partnerKent) authUtan = terkep;   // a munkamenet-esemény előtt beállítva: ne a partnerfiók töltődjön be
         const {error} = await tsb.auth.signInWithPassword({email, password: $('aJel').value});
-        if (error) throw error;
+        if (error) { authUtan = null; throw error; }
       }
     }
     else if (f.dataset.f === 'adatlap') {
@@ -365,8 +372,10 @@ function uzenet(s) { const t = $('felugro'); t.textContent = s; t.hidden = false
 
 /* ---------- munkamenet ---------- */
 let utolso;
+let authUtan = null;   // belépés után ide visszük (felhasználóként belépve: a térkép)
 tsb.auth.onAuthStateChange((ev, s) => {
   const u = s?.user || null;
+  if (u && authUtan) { location.href = authUtan; return; }
   if ((u?.id ?? null) === utolso) return;   // tokenfrissítés, ugyanaz a felhasználó
   utolso = u?.id ?? null; user = u;
   nyitott = null; keres = {q: '', l: [], valasztott: null};

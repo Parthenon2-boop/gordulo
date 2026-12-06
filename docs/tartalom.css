@@ -117,3 +117,4 @@ dialog.nagykep img{max-width:95vw;max-height:95vh;display:block;border-radius:8p
 .ptoast[hidden]{display:none}
 .plogo.ures{display:flex;align-items:center;justify-content:center;line-height:1;font-size:28px}
 .akep{width:56px;height:56px;object-fit:cover;border-radius:10px;flex:none}.akep.nagy{width:120px;height:90px}
+.partner-o p.f{font-weight:700;font-size:15px}
