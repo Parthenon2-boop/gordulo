@@ -3417,7 +3417,7 @@ function partnerMegnez(it) {
 function partnerSor(it) {
   if (it.helyi) return '';
   if (user && partnerSajat.has(it.id)) return `<div class="row"><button type="button" class="btn" data-act="pSzerk">⭐ ${t('Partner-adatlap szerkesztése')}</button><button type="button" class="btn" data-act="pProgram">📅 ${t('Program hozzáadása')}</button></div>`;
-  if (!it.partner && ['csaladbarat', 'pelenkazo', 'szoptato', 'jatszoter'].includes(it.tipus)) return `<p class="small partnerhivo">🏪 ${t('Ez a te üzleted, intézményed?')} <button type="button" class="link" data-act="pIgeny" style="padding:0;min-height:0">${t('Legyél Bababarát partner!')}</button></p>`;
+  if (!it.partner && ['csaladbarat', 'pelenkazo', 'szoptato', 'jatszoter'].includes(it.tipus)) return `<div class="partnerhivo"><p class="small">🏪 ${t('Ez a te üzleted, intézményed?')}</p><button type="button" class="btn" data-act="pIgeny">⭐ ${t('Legyél Bababarát partner!')}</button></div>`;
   return '';
 }
 // programok ezen a helyen (partner)
