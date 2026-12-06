@@ -30,7 +30,16 @@ const avVeletlen = () => avSzoveg(AV_DB.map((n, i) => i === 6 ? (Math.random() <
 
 // két szín keveréke (x = 0…1), az árnyékoláshoz és a fényekhez
 const avKever = (a, b, x) => { const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * x).toString(16).padStart(2, '0')).join(''); };
+// minden avatar saját azonosítókat kap a színátmenetekhez és a szűrőhöz: ha több avatar osztozna egy id-n, a böngésző
+// az elsőt használja, és ha az rejtett (display:none) vagy eltűnt, a fej, a haj, a póló kitöltése üres marad
+let avSorszam = 0;
 function avatarSvg(kod, meret = 40) {
+  const svg = avatarSvgNyers(kod, meret);
+  if (!svg) return '';
+  const u = '_' + (++avSorszam).toString(36);
+  return svg.replace(/id="(av[a-z]+\d*)"/g, `id="$1${u}"`).replace(/url\(#(av[a-z]+\d*)\)/g, `url(#$1${u})`);
+}
+function avatarSvgNyers(kod, meret) {
   const t = avKod(kod);
   if (!t) return '';
   const [hb, bb, h, hs, k, sz, sk, po] = t, bor = AV.bor[bb], hc = AV.hajszin[hs], bg = AV.hatter[hb];
