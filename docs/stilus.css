@@ -509,3 +509,9 @@ html:not(.sotet) .leaflet-tile-pane{filter:saturate(.6) brightness(1.03) contras
 .menupont.bolt::before{content:"🛍️"}
 .menupont[hidden]{display:none}
 .menupont.partnerek::before{content:"⭐"}
+/* 2026-12-10: partnerfiók – a sima felhasználói funkciók nélkül; partner-akciók az adatlapon */
+body.partnerfiok :is(#ujBtn,#menuGyors,#gyorsBtn,#menuSetak,#menuCsalad,#menuHaza,#menuRiaszt,#menuTop,#kerdes),
+body.partnerfiok #panel :is(#my,.valid,[data-act=vote]){display:none!important}
+.akcio{display:flex;gap:12px;align-items:flex-start;margin:6px 0 10px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--r) 8%,var(--bg));border:1px solid color-mix(in srgb,var(--r) 30%,var(--line))}
+.akcio img{width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none}
+.akcio p{margin:4px 0;font-size:15px}.akcio small{color:var(--mute)}

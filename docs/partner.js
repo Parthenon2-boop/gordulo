@@ -1,5 +1,5 @@
-/* Gördülünk – partneroldal és partnerfiók (partner.html)
-   Táblák/függvények (már élesben): partner_igenyek, partner_kezelok, partner_megtekintes, esemenyek,
+/* Gördülünk – partneroldal és partnerfiók (partner.html): adatlap szerkesztése és akciók
+   Táblák/függvények: partner_igenyek, partner_kezelok, partner_megtekintes, partner_akciok (2026-12-10_partner_fiok_akciok.sql),
    rpc partner_frissit; logó a 'tartalom' tároló partner/<jelölés>/ mappájába. */
 const $ = id => document.getElementById(id);
 const fiok = $('fiok');
@@ -7,12 +7,10 @@ const TIPUS = {jatszoter: 'Játszótér', pelenkazo: 'Pelenkázó', szoptato: 'S
 const IGENYELHETO = Object.keys(TIPUS);
 const OSM_TIP = {j: 'jatszoter', p: 'pelenkazo', s: 'szoptato'};
 const VEND = {k: 'Kávézó', e: 'Étterem', c: 'Cukrászda'};
-const PROG_KAT = {ringato: ['🎵', 'Ringató, zenés foglalkozás'], babauszas: ['🏊', 'Babaúszás'], foglalkozas: ['🧸', 'Baba-mama foglalkozás'], kozosseg: ['☕', 'Baba-mama klub, találkozó'],
-  piac: ['🛍️', 'Bababörze, piac'], eloadas: ['🎤', 'Előadás, tanácsadás'], szabadteri: ['🌳', 'Szabadtéri program'], egyeb: ['📅', 'Egyéb program']};
 const PNAPOK = [['Mo', 'Hétfő'], ['Tu', 'Kedd'], ['We', 'Szerda'], ['Th', 'Csütörtök'], ['Fr', 'Péntek'], ['Sa', 'Szombat'], ['Su', 'Vasárnap']];
 
 let user = null, mode = 'be', authUzenet = '';
-let helyek = [], igenyek = [], nezes = {}, progok = {}, nyitott = null; // nyitott = {id, mit: 'adatlap'|'programok'|'progUj', ...}
+let helyek = [], igenyek = [], nezes = {}, progok = {}, nyitott = null; // progok = akciók helyenként; nyitott = {id, mit: 'adatlap'|'programok' (akciólista)|'progUj' (akció-űrlap), ...}
 let keres = {q: '', l: [], valasztott: null}, osmLista = null;
 
 const hiba = e => {
@@ -43,10 +41,6 @@ const nyitvaOsszerak = o => {
   }
   return r.join('; ');
 };
-const progIdo = e => {
-  const k = new Date(e.kezd), v = e.vege ? new Date(e.vege) : null;
-  return k.toLocaleDateString('hu-HU', {month: 'long', day: 'numeric', weekday: 'short'}) + ' ' + k.toLocaleTimeString('hu-HU', {hour: '2-digit', minute: '2-digit'}) + (v ? '–' + v.toLocaleTimeString('hu-HU', {hour: '2-digit', minute: '2-digit'}) : '');
-};
 function logoKicsinyit(f, max = 400) {
   return new Promise((ok, rossz) => {
     const url = URL.createObjectURL(f), im = new Image();
@@ -76,10 +70,11 @@ async function betolt() {
   const [h, n, p] = await Promise.all([
     tsb.from('jelolesek_osszes').select('id, nev, tipus, partner, partner_info, min_lat, min_lng').in('id', ids),
     tsb.from('partner_megtekintes').select('jeloles, nap, db').in('jeloles', ids).gte('nap', tol),
-    tsb.from('esemenyek').select('*').in('jeloles', ids).gte('kezd', new Date(Date.now() - 86400e3).toISOString()).order('kezd')]);
+    tsb.from('partner_akciok').select('*').in('jeloles', ids).order('kezd', {ascending: false})]);
   if (h.error) throw h.error;
   helyek = (h.data || []).sort((a, b) => a.nev.localeCompare(b.nev, 'hu'));
   for (const x of n.data || []) (nezes[x.jeloles] ||= {})[x.nap] = x.db;
+  if (p.error && !/partner_akciok/.test(p.error.message)) throw p.error;
   for (const x of p.data || []) (progok[x.jeloles] ||= []).push(x);
 }
 
@@ -108,7 +103,7 @@ function helyKartya(h) {
     ${sparkline(h.id)}
     <p class="mute pkis">${p.leiras ? tEsc(p.leiras.slice(0, 160)) + (p.leiras.length > 160 ? '…' : '') : 'Még nincs bemutatkozás – töltsd ki az adatlapot, hogy a szülők tudják, mire számíthatnak.'}</p>
     <div class="sor"><button type="button" class="btn${ny?.mit === 'adatlap' ? ' pri' : ''}" data-a="adatlap" data-id="${h.id}">📝 Adatlap</button>
-      <button type="button" class="btn${ny?.mit === 'programok' || ny?.mit === 'progUj' ? ' pri' : ''}" data-a="programok" data-id="${h.id}">📅 Programok${pl.length ? ` (${pl.length})` : ''}</button>
+      <button type="button" class="btn${ny?.mit === 'programok' || ny?.mit === 'progUj' ? ' pri' : ''}" data-a="programok" data-id="${h.id}">🏷️ Akciók${pl.filter(fut).length ? ` (${pl.filter(fut).length} fut)` : ''}</button>
       <a class="btn" href="./#j=${h.id}">🗺️ A térképen</a>
       <a class="btn" href="partner-plakat.html" target="_blank">🖨️ Plakát</a></div>
     ${ny?.mit === 'adatlap' ? adatlapUrlap(h) : ny?.mit === 'programok' ? programLista(h) : ny?.mit === 'progUj' ? programUrlap(h) : ''}
@@ -130,27 +125,27 @@ function adatlapUrlap(h) {
     <div class="sor"><button type="submit" class="btn pri">Mentés</button><button type="button" class="btn" data-a="bezar">Mégse</button></div>
   </form>`;
 }
+const ma = () => napStr(new Date());
+const fut = a => a.kezd <= ma() && (!a.vege || a.vege >= ma());
+const akcioAllapot = a => fut(a) ? '🟢 fut' : a.kezd > ma() ? '🕒 még nem indult' : '⚪ lejárt';
+const akcioIdo = a => datum(a.kezd) + ' – ' + (a.vege ? datum(a.vege) : 'visszavonásig');
 function programLista(h) {
   const l = progok[h.id] || [];
-  return `<div class="purlap">${l.length ? `<ul class="plista">${l.map(e => `<li><span class="pik">${PROG_KAT[e.kategoria]?.[0] || '📅'}</span><div><b>${tEsc(e.cim)}</b><div class="mute pkis">${tEsc(progIdo(e))} · ${e.allapot === 'jovahagyva' ? '✅ kint van' : e.allapot === 'fuggo' ? '⏳ jóváhagyásra vár' : '✖ elutasítva'}</div></div>
-      ${e.szerzo === user.id ? `<span class="sor"><button type="button" class="btn kicsi" data-a="progSzerk" data-id="${h.id}" data-e="${e.id}">Szerkesztés</button><button type="button" class="btn kicsi vesz" data-a="progTorol" data-id="${h.id}" data-e="${e.id}">Törlés</button></span>` : ''}</li>`).join('')}</ul>`
-    : '<p class="mute">Nincs közelgő program ezen a helyen.</p>'}
-    <p class="mute pkis">A partnerhelyedre beküldött program jóváhagyás nélkül, rögtön megjelenik a térkép Programok részében, és a környéken figyelő szülők értesítést kaphatnak róla.</p>
-    <div class="sor"><button type="button" class="btn pri" data-a="progUj" data-id="${h.id}">➕ Új program</button><button type="button" class="btn" data-a="bezar">Bezárás</button></div></div>`;
+  return `<div class="purlap">${l.length ? `<ul class="plista">${l.map(e => `<li>${e.kep ? `<img src="${tEsc(kepUrl(e.kep))}" alt="" class="akep">` : '<span class="pik">🏷️</span>'}<div><b>${tEsc(e.cim)}</b><div class="mute pkis">${akcioAllapot(e)} · ${tEsc(akcioIdo(e))}</div>${e.leiras ? `<div class="pkis">${tEsc(e.leiras.slice(0, 140))}${e.leiras.length > 140 ? '…' : ''}</div>` : ''}</div>
+      <span class="sor"><button type="button" class="btn kicsi" data-a="progSzerk" data-id="${h.id}" data-e="${e.id}">Szerkesztés</button><button type="button" class="btn kicsi vesz" data-a="progTorol" data-id="${h.id}" data-e="${e.id}">Törlés</button></span></li>`).join('')}</ul>`
+    : '<p class="mute">Még nincs akció ezen a helyen.</p>'}
+    <p class="mute pkis">A futó akciók a hely adatlapján jelennek meg a térképen, „🏷️ Akció” jelzéssel. A lejártak maguktól eltűnnek; egy helyen legfeljebb 10 akció lehet.</p>
+    <div class="sor"><button type="button" class="btn pri" data-a="progUj" data-id="${h.id}">➕ Új akció</button><button type="button" class="btn" data-a="bezar">Bezárás</button></div></div>`;
 }
 function programUrlap(h) {
-  const d = nyitott.prog;
+  const d = nyitott.prog, kep = d.kepPrev || (d.kep ? kepUrl(d.kep) : '');
   return `<form class="purlap" data-f="prog">
-    <label class="f" for="pgCim">Cím</label><input type="text" id="pgCim" data-m="cim" maxlength="120" required value="${tEsc(d.cim)}" placeholder="pl. Ringató a kávézóban">
-    <label class="f" for="pgKat">Fajta</label><select id="pgKat" data-m="kategoria">${Object.entries(PROG_KAT).map(([k, [ik, n]]) => `<option value="${k}"${d.kategoria === k ? ' selected' : ''}>${ik} ${n}</option>`).join('')}</select>
-    <div class="ket3"><div><label class="f" for="pgNap">Nap</label><input type="date" id="pgNap" data-m="nap" required value="${d.nap}"></div>
-      <div><label class="f" for="pgTol">Kezdés</label><input type="time" id="pgTol" data-m="tol" required value="${d.tol}"></div>
-      <div><label class="f" for="pgIg">Vége</label><input type="time" id="pgIg" data-m="ig" value="${d.ig}"></div></div>
-    <div class="ket"><div><label class="f" for="pgAr">Ár</label><input type="text" id="pgAr" data-m="ar" maxlength="60" value="${tEsc(d.ar)}" placeholder="pl. ingyenes, 2000 Ft"></div>
-      <div><label class="f" for="pgKor">Korosztály</label><input type="text" id="pgKor" data-m="korosztaly" maxlength="60" value="${tEsc(d.korosztaly)}" placeholder="pl. 0–3 év"></div></div>
-    <label class="f" for="pgLink">Weboldal, jelentkezés <span class="mute">(nem kötelező)</span></label><input type="url" id="pgLink" data-m="link" maxlength="300" value="${tEsc(d.link)}" placeholder="https://">
-    <label class="f" for="pgLeir">Leírás</label><textarea id="pgLeir" data-m="leiras" maxlength="2000" rows="4" placeholder="Mi lesz ott? Kell-e jelentkezni? Babakocsival hogy lehet bejutni?">${tEsc(d.leiras)}</textarea>
-    <p class="mute pkis">Helyszín: <b>${tEsc(h.nev)}</b></p>
+    <label class="f" for="pgCim">Az akció címe</label><input type="text" id="pgCim" data-m="cim" maxlength="100" required value="${tEsc(d.cim)}" placeholder="pl. Hétköznap délelőtt 20% kedvezmény a babás menüből">
+    <label class="f" for="pgLeir">Részletek <span class="mute">(nem kötelező)</span></label><textarea id="pgLeir" data-m="leiras" maxlength="600" rows="3" placeholder="pl. Mutasd meg a Gördülünk appot a pultnál. Nem vonható össze más kedvezménnyel.">${tEsc(d.leiras)}</textarea>
+    <div class="ket"><div><label class="f" for="pgKezd">Kezdete</label><input type="date" id="pgKezd" data-m="kezd" required value="${d.kezd}"></div>
+      <div><label class="f" for="pgVege">Vége <span class="mute">(üresen: visszavonásig)</span></label><input type="date" id="pgVege" data-m="vege" value="${d.vege}"></div></div>
+    <label class="f">Kép <span class="mute">(nem kötelező)</span></label>
+    <div class="sor" style="align-items:center">${kep ? `<img src="${tEsc(kep)}" alt="Az akció képe" class="akep nagy"><button type="button" class="btn kicsi" data-a="akcioKepTorol">Kép eltávolítása</button>` : ''}<label class="btn">🖼️ Kép feltöltése<input type="file" id="pgKep" accept="image/*" hidden></label></div>
     <p class="uzi" id="pgMsg" role="status"></p>
     <div class="sor"><button type="submit" class="btn pri">${d.id ? 'Mentés' : 'Közzéteszem'}</button><button type="button" class="btn" data-a="programok" data-id="${h.id}">Mégse</button></div>
   </form>`;
@@ -184,7 +179,7 @@ function talalatok() {
 function renderAuth() {
   const reg = mode === 'reg', elf = mode === 'elf';
   fiok.innerHTML = `<div class="pdoboz pbelep"><h2>${reg ? 'Partnerfiók létrehozása' : elf ? 'Elfelejtett jelszó' : 'Belépés a partnerfiókba'}</h2>
-    <p class="mute">${reg ? 'Ugyanaz a Gördülünk-fiók, amivel a térképet is használod. A regisztráció után itt igényelheted a helyed.' : 'Ha már van Gördülünk-fiókod, azzal lépj be.'}</p>
+    <p class="mute">${reg ? 'Üzleteknek, intézményeknek szóló partnerfiók: a hely adatlapját szerkesztheted és akciókat tehetsz közzé. A regisztráció után itt igényelheted a helyed.' : 'Lépj be a partnerfiókoddal.'}</p>
     ${authUzenet ? `<p class="box">${tEsc(authUzenet)}</p>` : ''}
     <div class="seg"><button type="button" data-a="mod" data-m="be" aria-pressed="${mode === 'be'}">Belépés</button><button type="button" data-a="mod" data-m="reg" aria-pressed="${reg}">Regisztráció</button></div>
     <form data-f="auth">
@@ -233,6 +228,11 @@ fiok.addEventListener('change', async e => {
     tt.disabled = ii.disabled = !be;
     if (be) nyitott.nyitva[k] = [tt.value || '09:00', ii.value || '18:00']; else delete nyitott.nyitva[k];
   }
+  if (e.target.id === 'pgKep') {
+    const f = e.target.files[0]; if (!f) return;
+    try { const k2 = await logoKicsinyit(f, 1000); nyitott.prog.kepBlob = k2.blob; nyitott.prog.kepPrev = k2.prev; render(); }
+    catch (x) { $('pgMsg').textContent = 'Ezt a képet nem tudom megnyitni. Próbálj JPG-t vagy PNG-t.'; }
+  }
   if (e.target.id === 'psLogo') {
     const f = e.target.files[0]; if (!f) return;
     try { const k2 = await logoKicsinyit(f); nyitott.logoBlob = k2.blob; nyitott.logoPrev = k2.prev; render(); }
@@ -257,20 +257,19 @@ fiok.addEventListener('click', async e => {
   else if (a === 'bezar') { nyitott = null; render(); }
   else if (a === 'progUj' || a === 'progSzerk') {
     const ev = a === 'progSzerk' ? (progok[id] || []).find(x => x.id === +b.dataset.e) : null;
-    const k = ev ? new Date(ev.kezd) : new Date(Date.now() + 86400e3), v = ev?.vege ? new Date(ev.vege) : null;
-    nyit(id, 'progUj', {prog: {id: ev?.id || null, cim: ev?.cim || '', kategoria: ev?.kategoria || 'foglalkozas', nap: napStr(k), tol: ev ? oraStr(k) : '10:00', ig: v ? oraStr(v) : '',
-      leiras: ev?.leiras || '', ar: ev?.ar || '', korosztaly: ev?.korosztaly || '', link: ev?.link || ''}});
+    nyit(id, 'progUj', {prog: {id: ev?.id || null, cim: ev?.cim || '', leiras: ev?.leiras || '', kezd: ev?.kezd || ma(), vege: ev?.vege || '', kep: ev?.kep || '', kepBlob: null, kepPrev: ''}});
   }
+  else if (a === 'akcioKepTorol') { Object.assign(nyitott.prog, {kep: '', kepBlob: null, kepPrev: ''}); render(); }
   else if (a === 'progTorol') {
     const eid = +b.dataset.e, ev = (progok[id] || []).find(x => x.id === eid); if (!ev) return;
     b.disabled = true;
-    const {error} = await tsb.from('esemenyek').delete().eq('id', eid);
+    const {error} = await tsb.from('partner_akciok').delete().eq('id', eid);
     if (error) { b.disabled = false; alertSor(b, hiba(error)); return; }
     progok[id] = progok[id].filter(x => x.id !== eid); render();
     visszavon(`„${ev.cim}” törölve.`, async () => {
-      const {id: _, letrehozva, ...rek} = ev;
-      const {data, error: h2} = await tsb.from('esemenyek').insert(rek).select().single();
-      if (!h2) { (progok[id] ||= []).push(data); progok[id].sort((x, y) => x.kezd.localeCompare(y.kezd)); render(); }
+      const {id: _, letrehozva, szerzo, ...rek} = ev;
+      const {data, error: h2} = await tsb.from('partner_akciok').insert(rek).select().single();
+      if (!h2) { (progok[id] ||= []).push(data); progok[id].sort((x, y) => y.kezd.localeCompare(x.kezd)); render(); }
     });
   }
   else if (a === 'valaszt') { keres.valasztott = keres.l[+b.dataset.i]; render(); $('piCeg')?.focus(); }
@@ -293,7 +292,7 @@ fiok.addEventListener('submit', async e => {
     if (f.dataset.f === 'auth') {
       const email = $('aEmail').value.trim(), vissza = location.origin + location.pathname + '#fiok';
       if (mode === 'reg') {
-        const {data, error} = await tsb.auth.signUp({email, password: $('aJel').value, options: {data: {nev: $('aNev').value.trim(), nyelv: 'hu'}, emailRedirectTo: vissza}});
+        const {data, error} = await tsb.auth.signUp({email, password: $('aJel').value, options: {data: {nev: $('aNev').value.trim(), nyelv: 'hu', fiok: 'partner'}, emailRedirectTo: vissza}});
         if (error) throw error;
         if (data.user?.identities?.length === 0) throw new Error('already registered');
         if (!data.session) { mode = 'be'; authUzenet = `Küldtünk egy megerősítő levelet a(z) ${email} címre. Kattints a benne lévő linkre, utána be tudsz lépni.`; renderAuth(); return; }
@@ -327,18 +326,23 @@ fiok.addEventListener('submit', async e => {
     }
     else if (f.dataset.f === 'prog') {
       const h = helyek.find(x => x.id === nyitott.id), d = nyitott.prog;
-      if (d.cim.trim().length < 3) throw new Error('Adj címet a programnak (legalább 3 betű).');
-      const kezd = new Date(d.nap + 'T' + d.tol), vege = d.ig ? new Date(d.nap + 'T' + d.ig) : null;
-      if (isNaN(kezd)) throw new Error('Add meg a napot és a kezdés idejét.');
-      if (vege && vege < kezd) throw new Error('A vége nem lehet a kezdés előtt.');
-      if (d.link && !/^https?:\/\//.test(d.link.trim())) throw new Error('A weboldal címe https://-sel kezdődjön.');
-      const rek = {cim: d.cim.trim(), kategoria: d.kategoria, kezd: kezd.toISOString(), vege: vege ? vege.toISOString() : null, hely_nev: h.nev.slice(0, 120),
-        lat: h.min_lat, lng: h.min_lng, jeloles: h.id, ar: d.ar.trim() || null, korosztaly: d.korosztaly.trim() || null, link: d.link.trim() || null, leiras: d.leiras.trim() || null};
-      const {data, error} = d.id ? await tsb.from('esemenyek').update(rek).eq('id', d.id).select().single() : await tsb.from('esemenyek').insert(rek).select().single();
+      if (d.cim.trim().length < 3) throw new Error('Adj címet az akciónak (legalább 3 betű).');
+      if (!d.kezd) throw new Error('Add meg, mikor kezdődik az akció.');
+      if (d.vege && d.vege < d.kezd) throw new Error('A vége nem lehet a kezdete előtt.');
+      let kep = d.kep || null;
+      if (d.kepBlob) {
+        msg.textContent = 'Kép feltöltése…';
+        const ut = `partner/${h.id}/akcio-${Date.now().toString(36)}.jpg`;
+        const {error} = await tsb.storage.from('tartalom').upload(ut, d.kepBlob, {contentType: 'image/jpeg', cacheControl: '31536000'});
+        if (error) throw error;
+        kep = ut;
+      }
+      const rek = {jeloles: h.id, cim: d.cim.trim(), leiras: d.leiras.trim() || null, kezd: d.kezd, vege: d.vege || null, kep};
+      const {data, error} = d.id ? await tsb.from('partner_akciok').update(rek).eq('id', d.id).select().single() : await tsb.from('partner_akciok').insert(rek).select().single();
       if (error) throw error;
-      progok[h.id] = (progok[h.id] || []).filter(x => x.id !== data.id).concat([data]).sort((x, y) => x.kezd.localeCompare(y.kezd));
+      progok[h.id] = (progok[h.id] || []).filter(x => x.id !== data.id).concat([data]).sort((x, y) => y.kezd.localeCompare(x.kezd));
       nyit(h.id, 'programok');
-      uzenet(data.allapot === 'jovahagyva' ? '📅 A program kint van!' : '📅 Köszönjük! Jóváhagyás után jelenik meg.');
+      uzenet(fut(data) ? '🏷️ Az akció kint van!' : '🏷️ Az akció elmentve, a kezdőnapon jelenik meg.');
       return;
     }
     else if (f.dataset.f === 'igeny') {
