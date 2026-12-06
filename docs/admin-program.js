@@ -4,14 +4,14 @@
 const PA_KAT = {ringato: '🎵 Ringató', babauszas: '🏊 Babaúszás', foglalkozas: '🧸 Baba-mama foglalkozás', kozosseg: '☕ Klub, találkozó', piac: '🛍️ Börze, piac', eloadas: '🎤 Előadás', szabadteri: '🌳 Szabadtéri', egyeb: '📅 Egyéb'};
 const PA_ALL = {fuggo: '<span class="cimke">⏳ Jóváhagyásra vár</span>', jovahagyva: '<span class="cimke zold">Kint van</span>', elutasitva: '<span class="cimke piros">Elutasítva</span>'};
 const paIdo = d => new Date(d).toLocaleString('hu-HU', {month: 'short', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit'});
-const paHiany = e => /esemenyek|partner_igenyek|schema cache|does not exist/i.test(e.message)
+const paHiany = e => (e.code === 'PGRST205' || e.code === '42P01')
   ? '<p class="ures">Futtasd le a <code>supabase/frissitesek/2026-12-08_lift_csalad_program_partner.sql</code> fájlt.</p>' : `<p class="ures">Hiba: ${tEsc(e.message)}</p>`;
 
 let paSzuro = 'fuggo';
 async function programokAdmin() {
   $t().onclick = null;
   $t().innerHTML = '<p class="mute">Betöltés…</p>';
-  let q = tsb.from('esemenyek').select('*, profiles(nev)').order('kezd', {ascending: paSzuro !== 'mult'}).limit(200);
+  let q = tsb.from('esemenyek').select('*, profiles!esemenyek_szerzo_fkey(nev)').order('kezd', {ascending: paSzuro !== 'mult'}).limit(200);
   if (paSzuro === 'fuggo') q = q.eq('allapot', 'fuggo');
   else if (paSzuro === 'kint') q = q.eq('allapot', 'jovahagyva').gte('kezd', new Date().toISOString());
   else q = q.lt('kezd', new Date().toISOString());
@@ -44,8 +44,8 @@ async function partnerekAdmin() {
   $t().onclick = null;
   $t().innerHTML = '<p class="mute">Betöltés…</p>';
   const [ig, kez, hely] = await Promise.all([
-    tsb.from('partner_igenyek').select('*, profiles(nev), jelolesek(nev, tipus)').order('letrehozva', {ascending: false}).limit(100),
-    tsb.from('partner_kezelok').select('*, profiles(nev)'),
+    tsb.from('partner_igenyek').select('*, profiles!partner_igenyek_user_id_fkey(nev), jelolesek!partner_igenyek_jeloles_fkey(nev, tipus)').order('letrehozva', {ascending: false}).limit(100),
+    tsb.from('partner_kezelok').select('*, profiles!partner_kezelok_user_id_fkey(nev)'),
     tsb.from('jelolesek').select('id, nev, tipus, partner_info').eq('partner', true).order('nev')]);
   if (ig.error) return $t().innerHTML = paHiany(ig.error);
   const fuggo = ig.data.filter(x => x.allapot === 'fuggo'), tobbi = ig.data.filter(x => x.allapot !== 'fuggo');
